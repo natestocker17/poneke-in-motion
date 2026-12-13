@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="Explore Wellington in three dimensions, watch Metlink schedules play out, and see how the city is shaped by planning and natural hazards.">
+  <title>Pōneke in Motion · Wellington 3D</title>
+  <link rel="stylesheet" href="/vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/vendor/maplibre-gl.js"></script>
+  <script defer src="/vendor/leaflet.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div id="map" aria-label="Interactive 3D map of Wellington"></div>
+  <div id="texture-credit" hidden>2022 building models © <a href="https://www.arcgis.com/home/item.html?id=532e252682f643f6add26201312c4b30" target="_blank" rel="noopener">Wellington City Council and AAM Ltd</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></div>
+  <div id="map-status" class="map-status" role="status">Loading the Wellington map…</div>
+  <header class="top">
+    <a class="identity" href="/" aria-label="Pōneke in Motion home">
+      <svg class="mark" width="41" height="41" viewBox="0 0 42 42" aria-hidden="true"><path fill="#a4efd7" d="M21 2 40 12 21 22 2 12Z"/><path fill="#50c5ac" d="m2 16 19 10 19-10v6L21 32 2 22Z"/><path fill="#258d86" d="m2 26 19 10 19-10v5L21 41 2 31Z"/></svg>
+      <span><strong>Pōneke in Motion</strong><small>Wellington city explorer</small></span>
+    </a>
+      <div class="search-wrap">
+        <label class="visually-hidden" for="search">Find a Wellington landmark or address</label>
+        <input id="search" type="search" autocomplete="off" placeholder="Search places or addresses" aria-controls="results">
+        <span class="search-symbol" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></span>
+        <div id="results" class="results" hidden></div>
+      </div>
+  <section class="conditions" aria-label="Wellington weather">
+    <span id="weather-icon" aria-hidden="true">☁</span>
+    <div><strong id="temperature">Wellington</strong><small id="wind">Weather loading</small></div>
+  </section>
+
+    <div class="top-actions">
+      <button id="tour" class="button accent" type="button"><span aria-hidden="true">▷</span> <span class="wide">Guided </span>tour</button>
+      <button id="about" class="button top-quiet" type="button"><span class="wide">Data &amp; </span>sources</button>
+    </div>
+  </header>
+
+  <aside class="panel" id="map-panel" aria-labelledby="panel-title">
+    <div class="panel-head"><h1 id="panel-title">Map layers</h1><button id="panel-toggle" type="button" class="icon" aria-expanded="true" aria-controls="panel-body" aria-label="Collapse map layers">−</button></div>
+    <div id="panel-body">
+      <div class="tabs" role="group" aria-label="Layer groups">
+        <button type="button" data-tab="city" aria-pressed="true">City</button>
+        <button type="button" data-tab="planning" aria-pressed="false">Planning</button>
+        <button type="button" data-tab="transport" aria-pressed="false">Transport</button>
+      </div>
+
+      <section class="tab-body" id="city">
+        <button id="texture-focus" class="button" type="button">
+          <small>WCC · 2022</small><strong>Explore the city model <span aria-hidden="true">↗</span></strong>
+        </button>
+        <div class="selects"><div><label class="field-label" for="graphics-quality">Graphics quality</label>
+        <select id="graphics-quality">
+          <option value="low">Low</option><option value="balanced">Balanced</option><option value="high" selected>High</option>
+        </select></div><div><label class="field-label" for="building-style">Building colour</label>
+        <select id="building-style">
+          <option value="neutral">City model</option><option value="height">Height</option>
+        </select></div></div>
+        <p id="quality-note" class="note"></p>
+        <p id="texture-note" class="note" role="status"></p>
+        <h2>Basemap</h2>
+        <div class="segmented" id="basemap" role="group" aria-label="Basemap">
+          <button data-base="street" type="button" aria-pressed="true">Map</button>
+          <button data-base="aerial" type="button" aria-pressed="false">Aerial</button>
+          <button data-base="history" type="button" aria-pressed="false">History</button>
+        </div>
+        <div id="history-controls" hidden>
+          <label class="field-label" for="history-year">Aerial survey</label>
+          <select id="history-year"></select>
+          <label class="field-label opacity-label" for="history-opacity">Historic aerial opacity <output id="history-opacity-value" for="history-opacity">100%</output></label>
+          <input type="range" id="history-opacity" min="0" max="100" step="1" value="100">
+          <p id="history-note" class="note" role="status"></p>
+        </div>
+        <h2>City layers</h2>
+        <label class="layer-row"><span><i style="--swatch:#eee0b9"></i> 3D buildings</span><input type="checkbox" data-layer="buildings" checked></label>
+        <label class="layer-row"><span><i style="--swatch:#94aa79"></i> Terrain</span><input type="checkbox" data-layer="terrain" checked></label>
+        <label class="layer-row"><span><i style="--swatch:#8ab581"></i> 3D trees</span><input type="checkbox" data-layer="trees"></label>
+        <label class="layer-row"><span><i style="--swatch:#75c8ed"></i> Harbour waves</span><input type="checkbox" data-layer="waves" checked></label>
+        <label class="layer-row"><span><i style="--swatch:#ef9674"></i> Recent earthquakes</span><input type="checkbox" data-layer="earthquakes"></label>
+        <label class="layer-row"><span><i style="--swatch:#898fc7"></i> Day and night lighting</span><input type="checkbox" data-layer="lighting"></label>
+        <div id="height-legend" class="height-legend" hidden><span>0 m</span><i></i><span>60 m+</span></div>
+        <p id="building-note" class="note"></p><p id="tree-note" class="note" role="status"></p>
+        <p id="water-note" class="note" role="status"></p><p id="city-note" class="note" role="status"></p>
+      </section>
+
+      <section class="tab-body" id="planning" hidden>
+        <button type="button" class="button" id="plan-view">View plan from above</button>
+        <p class="note">Switch to a street map with buildings hidden. Select a point to compare controls and estimated building heights.</p>
+        <h2>District Plan</h2>
+        <label class="layer-row"><span><i style="--swatch:#bca3ef"></i> Zones</span><input type="checkbox" data-layer="zoning"></label>
+        <div id="zone-legend" hidden></div>
+        <label class="layer-row"><span><i style="--swatch:#f3b058"></i> Height control areas</span><input type="checkbox" data-layer="height"></label>
+        <label class="layer-row"><span><i style="--swatch:#e879b2"></i> Heritage · decision extents</span><input type="checkbox" data-layer="heritage"></label>
+        <h2>Natural hazards</h2>
+        <label class="layer-row"><span><i style="--swatch:#50bfeb"></i> Flood inundation · low</span><input type="checkbox" data-layer="flood"></label>
+        <label class="layer-row"><span><i style="--swatch:#f28a76"></i> Tsunami · medium hazard</span><input type="checkbox" data-layer="tsunami"></label>
+        <p class="note">These snapshots cover part of the city. Check the <a href="https://eplan.wellington.govt.nz/" target="_blank" rel="noopener">District Plan</a> for applicable rules.</p>
+        <p id="planning-note" class="note" role="status"></p>
+      </section>
+
+      <section class="tab-body" id="transport" hidden>
+        <h2>Vehicles on the map</h2>
+        <label class="layer-row"><span><i data-mode-swatch="bus"></i> Buses</span><input type="checkbox" data-mode="bus" checked></label>
+        <label class="layer-row"><span><i style="--swatch:#ffbc6a"></i> Trains</span><input type="checkbox" data-mode="train" checked></label>
+        <label class="layer-row"><span><i style="--swatch:#69c8f2"></i> Harbour ferries</span><input type="checkbox" data-mode="ferry" checked></label>
+        <label class="layer-row"><span><i style="--swatch:#ed92ba"></i> Cable car</span><input type="checkbox" data-mode="cable" checked></label>
+        <label class="layer-row"><span>Route lines</span><input type="checkbox" data-layer="routes"></label>
+        <label class="field-label" for="service-date">Service date</label>
+        <select id="service-date" aria-label="Metlink timetable service date"></select>
+        <p id="transport-note" class="note" role="status">Loading Metlink timetable…</p>
+        <h2>Traffic survey data</h2>
+        <label class="layer-row"><span><i style="--swatch:#c34134"></i> Traffic counts</span><input type="checkbox" data-layer="traffic"></label>
+        <div id="traffic-legend" class="traffic-legend" hidden aria-label="Vehicles per day">
+          <span><i class="dot-small"></i>1,000</span><span><i class="dot-medium"></i>5,000</span><span><i class="dot-large"></i>20,000</span>
+          <small>Vehicles/day</small>
+        </div>
+        <p id="traffic-note" class="note" role="status"></p>
+      </section>
+    </div>
+  </aside>
+
+  <section class="tour-card" id="tour-card" aria-labelledby="tour-title" hidden>
+    <div class="tour-top"><span id="tour-step"></span><button id="tour-close" type="button" class="icon" aria-label="Close tour">×</button></div>
+    <h2 id="tour-title"></h2><p id="tour-text"></p>
+    <div class="tour-buttons"><button id="tour-prev" class="button" type="button">Previous</button><button id="tour-next" class="button accent" type="button">Next stop</button></div>
+  </section>
+
+  <div class="map-actions" role="group" aria-label="Map view">
+    <button id="home" type="button" class="button" title="Return to Wellington overview" aria-label="Return to Wellington overview"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 11 9-8 9 8v10h-6v-7H9v7H3z"/></svg></button>
+    <button id="view" type="button" class="button" aria-pressed="true" title="Switch between 2D and 3D">3D</button>
+  </div>
+
+  <footer class="player" aria-label="Metlink timetable playback">
+    <div class="player-bar">
+      <button type="button" class="play" id="play" aria-label="Pause timetable">Ⅱ</button>
+      <div class="clock"><output id="clock" for="time">08:15</output><small id="active-count">Timetable</small></div>
+      <div class="time-wrap">
+        <label class="visually-hidden" for="time">Time of day in Wellington</label>
+        <div id="activity" title="Scheduled vehicles on all selected routes at 15-minute intervals" aria-hidden="true"></div>
+        <input id="time" type="range" min="0" max="1439" value="495" step="1">
+        <div class="time-marks" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+      </div>
+      <select id="speed" aria-label="Playback speed"><option value="1">×1</option><option value="30" selected>×30</option><option value="120">×120</option><option value="480">×480</option></select>
+    </div>
+    <div class="player-meta"><span title="Scheduled positions simulated between stops">Metlink <span class="wide">timetable </span>· <span id="day-label">Loading</span></span><span id="follow-status" hidden><button id="stop-follow" type="button">Stop following</button></span><button type="button" id="now"><span class="wide">Wellington </span>now</button></div>
+  </footer>
+
+  <dialog id="source-dialog" aria-labelledby="source-title">
+    <div class="dialog-head"><h2 id="source-title">Data &amp; sources</h2><form method="dialog"><button class="icon" aria-label="Close sources">×</button></form></div>
+    <dl>
+      <dt>Buildings</dt><dd><a href="https://gis.wcc.govt.nz/arcgis/rest/services/PropertyAndBoundaries/BuildingFootprints/MapServer/0" target="_blank" rel="noopener">Wellington City Council Building Footprints</a>. Heights are approximate. The city building snapshot uses <a href="https://data.linz.govt.nz/layer/101290-nz-building-outlines/" target="_blank" rel="noopener">LINZ roof outlines</a> and 2025 Wellington City LiDAR supplied by Wellington City Council and distributed by LINZ. Outlines without measured heights use an illustrative height of 4.5 m. The High preset loads web tiles adapted from the <a href="https://www.arcgis.com/home/item.html?id=532e252682f643f6add26201312c4b30" target="_blank" rel="noopener">2022 WCC/AAM textured models</a> in Wellington Central and Te Aro. The models reflect the survey date. In browsers without WebGL2 the map shows a fixed-angle rendering. Select at ground level for separate footprint estimates. Heights and plan boundaries are indicative. Copyright Wellington City Council and AAM Ltd, licensed CC BY 4.0.</dd>
+      <dt>Planning</dt><dd><a href="https://gis.wcc.govt.nz/arcgis/rest/services/2024DistrictPlan/2024DistrictPlan/MapServer" target="_blank" rel="noopener">WCC District Plan map service</a>. The map uses simplified snapshots of published WCC layers, including decision-version zoning, height and heritage layers. Consult the ePlan for all extents, applicable rules and legal status.</dd>
+      <dt>Transport</dt><dd><a href="https://www.metlink.org.nz/legal/general-transit-feed-specification" target="_blank" rel="noopener">Metlink scheduled GTFS</a> for selected city routes. Markers interpolate between scheduled stops. Live positions, disruptions and actual departure times are outside this version.</dd>
+      <dt>Terrain and maps</dt><dd>Mapzen terrain tiles, Esri World Topographic Map and Esri World Imagery. High quality uses the WCC/LINZ 2025 ground model across the central city. Tree positions are indicative placements inside WCC canopy polygons, sized using 2025 LINZ LiDAR. The harbour animation uses the <a href="https://data.linz.govt.nz/layer/51153-nz-coastlines-and-islands-polygons-topo-150k/" target="_blank" rel="noopener">LINZ Topo50 shoreline</a>. Harbour waves are illustrative.</dd>
+      <dt>Weather and earthquakes</dt><dd><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> modelled local weather and <a href="https://www.geonet.org.nz/" target="_blank" rel="noopener">GeoNet</a> recent earthquake observations.</dd>
+      <dt>Traffic counts</dt><dd><a href="https://wellingtontransportanalytics.co.nz/traffic-count-dashboard/" target="_blank" rel="noopener">Wellington Transport Analytics Unit, WCC 2026 workbook</a>. Each marker uses the latest available survey in the workbook for its site and averages complete surveyed days across recorded directions.</dd>
+      <dt>Historical aerials</dt><dd>The History basemap uses LINZ surveys SN5497 (1979–80), SN11776 (1991) and SNC25047 (2000), accessed via the <a href="https://registry.opendata.aws/nz-imagery/" target="_blank" rel="noopener">New Zealand Imagery archive</a> and licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Copyright is held by Aerial Surveys and the Ministry for Primary Industries for 1991, and by Toitū Te Whenua Land Information New Zealand and the Ministry for Primary Industries for 1979–80 and 2000. Additional archive references are the <a href="https://lris.scinfo.org.nz/layer/125123-wellington-1941-historic-aerial-photography/" target="_blank" rel="noopener">1941 Wellington mosaic</a> and <a href="https://lris.scinfo.org.nz/layer/125124-wellington-1980-historic-aerial-photography/" target="_blank" rel="noopener">1980 Wellington mosaic</a>.</dd>
+    </dl>
+  </dialog>
+</body>
+</html>
