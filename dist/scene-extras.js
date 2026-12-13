@@ -42,7 +42,7 @@ function setupTraffic(map, loadJSON) {
     if (!toggle.checked || loaded) return;
     note.textContent = 'Loading Wellington traffic surveys…';
     try {
-      const data = await loadJSON('/data/traffic.geojson');
+      const data = await loadJSON('./data/traffic.geojson');
       map.getSource('traffic-surveys').setData(data);
       loaded = true;
       note.textContent = `${data.features.length} survey sites. Select a marker for daily averages and dates.`;
@@ -110,7 +110,7 @@ function setupHistory(map, loadJSON, flyTo) {
     recenter = true;
     note.textContent = 'Loading historic aerial surveys…';
     try {
-      pending ??= loadJSON('/data/historical.json');
+      pending ??= loadJSON('./data/historical.json');
       data = await pending;
       year.replaceChildren(...data.surveys.map((survey, index) => {
         const option = document.createElement('option');
@@ -183,7 +183,7 @@ function setupTrees(map, loadJSON, is3D) {
     if (!show) { note.textContent = ''; return; }
     try {
       if (model) {
-        modelJob ??= loadJSON('/data/tree-instances.json');
+        modelJob ??= loadJSON('./data/tree-instances.json');
         const trees = await modelJob;
         if (latestRequest !== request) return;
         if (modelPreset !== preset) {
@@ -192,7 +192,7 @@ function setupTrees(map, loadJSON, is3D) {
         }
         note.textContent = 'Indicative tree locations and heights from canopy mapping and LiDAR.';
       } else {
-        canopyJob ??= loadJSON('/data/trees.geojson').then((data) => map.getSource('tree-canopy-source').setData(data));
+        canopyJob ??= loadJSON('./data/trees.geojson').then((data) => map.getSource('tree-canopy-source').setData(data));
         await canopyJob;
         if (latestRequest === request) note.textContent = 'Tree canopy is shown as a flat layer in 2D.';
       }
@@ -280,7 +280,7 @@ function setupWater(map, loadJSON) {
     note.textContent = '';
     if (show && !loaded) {
       try {
-        job ??= loadJSON('/data/harbour.geojson');
+        job ??= loadJSON('./data/harbour.geojson');
         const geo = await job;
         if (!loaded) {
           if (map.fallback) map.setHarbourWater(geo);

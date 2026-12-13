@@ -265,7 +265,7 @@ export function setupTransit(map, loadJSON, updateLight) {
 
   updatePlay();
   map.on('moveend',()=>{ if (!followed && !historic) render(); });
-  loadJSON('/data/transit.bin').then((value) => {
+  loadJSON('./data/transit.bin').then((value) => {
     data = value;
     const days = Object.keys(data.days);
     for (const day of days) {

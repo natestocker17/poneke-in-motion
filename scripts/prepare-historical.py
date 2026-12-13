@@ -89,7 +89,7 @@ def render(survey, pool):
         warped = None
         vrt = None
     print(label, round((alpha > 0).mean() * 100, 1), "% coverage", path.stat().st_size, flush=True)
-    return {"label": label, "url": f"/data/{path.name}", "survey": survey_id,
+    return {"label": label, "url": f"./data/{path.name}", "survey": survey_id,
             "credit": ", ".join(licensors)}
 
 

@@ -54,7 +54,7 @@ h1 { font: 700 1.13rem "Space Grotesk", system-ui, sans-serif; letter-spacing: -
 .segmented button::before {content:""; display:block;border-radius:5px; height:33px; margin-bottom:4px;background:#bfd6d7 center/cover}
 #basemap [data-base=street]::before {background-image:url(https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/15/20517/32292)}
 #basemap [data-base=aerial]::before {background-image:url(https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/15/20517/32292)}
-#basemap [data-base=history]::before {background-image:url(/data/history-preview.webp)}
+#basemap [data-base=history]::before {background-image:url(./data/history-preview.webp)}
 .segmented button:hover,.segmented button[aria-pressed=true] {color:var(--accent);border-color:var(--accent);background:#1d4149}
 .layer-row { display: flex; align-items: center; justify-content: space-between; min-height: 35px; gap: 8px; cursor: pointer; border-bottom: 1px solid #27414e; }
 .layer-row span { display: flex; align-items: center; gap: 8px; font-size: .89rem; }
@@ -150,7 +150,7 @@ dialog dd { margin: 3px 0 0; color: #cadbdd; line-height: 1.45; }
 #texture-focus {
   margin-top:14px; width:100%; min-height:67px;
   text-align:left; border:1px solid #4b7177;
-  background:linear-gradient(90deg,#20464b 0%,#20464bf2 44%,#20384728 95%),url(/data/central-preview.webp) center right/76% auto no-repeat;
+  background:linear-gradient(90deg,#20464b 0%,#20464bf2 44%,#20384728 95%),url(./data/central-preview.webp) center right/76% auto no-repeat;
 }
 #texture-focus small {display:block;color:#a8efdc;font-size:.68rem;letter-spacing:.12em;margin-bottom:4px}
 #texture-focus strong {text-shadow:0 1px 3px #11252f;font-size:.91rem}

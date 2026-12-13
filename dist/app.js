@@ -56,10 +56,10 @@ if (window.maplibregl?.addProtocol) {
   let available;
   window.maplibregl.addProtocol('poneke-dem', async ({ url }, abortController) => {
     const key = url.slice('poneke-dem://'.length);
-    available ??= loadJSON('/data/high-elevation.json').then((tiles) => new Set(tiles)).catch(() => new Set());
+    available ??= loadJSON('./data/high-elevation.json').then((tiles) => new Set(tiles)).catch(() => new Set());
     const local = (await available).has(key);
     const signal = abortController.signal;
-    let response = await fetch((local ? '/data/high-elevation/' : terrainTiles) + key + '.png', { signal });
+    let response = await fetch((local ? './data/high-elevation/' : terrainTiles) + key + '.png', { signal });
     if (local && !response.ok) response = await fetch(terrainTiles + key + '.png', { signal });
     if (!response.ok) throw new Error(`Elevation tile returned HTTP ${response.status}`);
     return { data: await response.arrayBuffer() };
@@ -355,14 +355,14 @@ function addBuildings() {
     let cached=empty();
     const outside = box[0]<west || box[1]<south || box[2]>east || box[3]>north;
     try {
-      manifest ??= loadJSON('/data/buildings.json');
+      manifest ??= loadJSON('./data/buildings.json');
       const keys = (await manifest).filter(([,w,s,e,n])=>e>box[0] && n>box[1] && w<box[2] && s<box[3]).map(([key])=>key);
       if (ticket!==revision) return;
       const next=keys.join('|') || 'outside';
       if (current===next && !outside) return;
       const sets = await Promise.all(keys.map(key=>{
         if (!cache.has(key)) {
-          const job=loadJSON('/data/buildings/'+key+'.bin').catch(error=>{cache.delete(key);throw error;});
+          const job=loadJSON('./data/buildings/'+key+'.bin').catch(error=>{cache.delete(key);throw error;});
           cache.set(key,job);
         }
         return cache.get(key);
@@ -465,7 +465,7 @@ async function setPlanLayer(id) {
   try {
     let data;
     try {
-      data = await loadJSON('/data/' + id + '.geojson');
+      data = await loadJSON('./data/' + id + '.geojson');
     } catch {
       const params = new URLSearchParams({ f: 'geojson', where: '1=1', geometry: '174.727,-41.341,174.844,-41.234', inSR: '4326', outSR: '4326', geometryType: 'esriGeometryEnvelope', spatialRel: 'esriSpatialRelIntersects', geometryPrecision: '6', resultRecordCount: '2000', outFields: '*' });
       data = await loadJSON(`${wcc}/2024DistrictPlan/2024DistrictPlan/MapServer/${current.code}/query?${params}`, { signal: AbortSignal.timeout(9000) });

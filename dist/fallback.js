@@ -178,11 +178,11 @@ export function createFallback(overview, bounds) {
     },
     async showOblique(loadJSON) {
       obliqueVisible=true;
-      obliqueJob ??= loadJSON('/data/oblique.json').then(bounds=>new Promise((resolve,reject)=>{
+      obliqueJob ??= loadJSON('./data/oblique.json').then(bounds=>new Promise((resolve,reject)=>{
         const image=new Image();
         image.onload=()=>resolve(L.imageOverlay(image,bounds,{pane:'models',interactive:false}));
         image.onerror=()=>reject(Error('Oblique image unavailable'));
-        image.src='/data/oblique.webp';
+        image.src='./data/oblique.webp';
       })).catch(error=>{obliqueJob=null;throw error;});
       oblique=await obliqueJob;
       if (obliqueVisible && !base.hasLayer(oblique)) oblique.addTo(base);

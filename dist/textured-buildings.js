@@ -77,7 +77,7 @@ function shaders(gl) {
 }
 
 async function decode(tile, scale, signal) {
-  const response = await fetch('/data/models/' + tile.key + '.bin', {signal});
+  const response = await fetch('./data/models/' + tile.key + '.bin', {signal});
   if (!response.ok) throw Error('Model '+response.status);
   const buffer = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const count = new DataView(buffer).getUint32(0,true);
@@ -247,7 +247,7 @@ export function setupTexturedBuildings(map,{loadJSON,is3D}) {
     if (!map.fallback && (!is3D() || !checked('terrain'))) return off('Enable 3D and terrain for the 2022 models.');
     if (map.getZoom() < (map.fallback?15:14.1)) return off('Zoom in for the 2022 models.');
     try {
-      manifest ??= loadJSON('/data/textured-buildings.json');
+      manifest ??= loadJSON('./data/textured-buildings.json');
       const tiles = await manifest;
       if (token!==revision) return;
       const b = map.getBounds(), c = map.getCenter();
