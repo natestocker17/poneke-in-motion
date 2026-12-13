@@ -1,6 +1,0 @@
-{
-  "name": "poneke-in-motion",
-  "private": true,
-  "type": "module",
-  "scripts": { "test": "node scripts/check-map.mjs" }
-}
