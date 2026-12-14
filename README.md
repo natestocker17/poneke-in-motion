@@ -55,80 +55,54 @@ The 2000 plan inventory is linked by reference and proximity for historical
 context. Direct Wellington City Heritage links are curated in
 `scripts/heritage-reports.json`. Verify links and dates when refreshing.
 
-### Citywide CityEngine capacity
+### Built-in citywide development potential
 
-Use one scenario at a time. The viewer reads your local NZTM2000 multipatch
-shapefiles. If you already have those, skip the ArcGIS export.
+Open **Planning → CityEngine models**. The comprehensive redevelopment
+scenario opens on a 250 m grid. Select a cell or use **Explore a block** to
+inspect individual sites. **Citywide view** returns to the grid. Switch off
+the layer to restore the previous building visibility.
 
-#### From a geodatabase
+The supplied CapacityModelsAll export contains 56,771 unique HBA site IDs
+with DevType `Comp Redev`. 54,883 have modelled building geometry. The other
+1,888 contain ground surfaces only. Each site is assigned once to the grid
+cell containing the centre of its model bounds. These counts cannot be used
+as dwelling yields. One record can include multiple buildings or homes.
+No feasibility, consent or construction status is inferred.
 
-Download [export-cityengine.py](scripts/export-cityengine.py) and run this
-example in an ArcGIS Pro notebook. Replace the paths and the source field names
-on the left with yours. Use a new output folder outside the geodatabase.
+The overview downloads on first use. At zoom 15 and above a worker streams
+intersecting tiles and decodes only matching sites. A dense view stays on
+the grid until the visitor zooms closer. The 2D outlines are convex hulls,
+also used for selection at ground level. Model base elevations differ from
+the displayed elevation data, especially in the hills. Each site is shifted
+vertically to the map terrain at the centre of its bounds, retaining relative
+heights within the site. This approximation can clip on slopes.
 
-```python
-import runpy
+#### Preparing a replacement release
 
-city = runpy.run_path(r"C:\GIS\export-cityengine.py")["export_citywide"]
-city(
-    r"C:\GIS\HBA.gdb\Capacity",
-    r"C:\GIS\Feasible",
-    {"Site_ID": "SITE_ID", "NetUnits": "NET_UNITS", "FloorArea": "GFA_M2"},
-    # where="Scenario = 'Feasible'",  # if multiple scenarios share the layer
-    batch_size=2000,
-)
+Keep the source SHP, PRJ and DBF outside the repository. With Python and
+pyproj, run the following against the supplied export format, using a new
+version directory for each release.
+
+```sh
+python scripts/pack-capacity.py /private/CapacityModelsAll.shp dist/data/capacity/redevelopment-2
 ```
 
-Use a feature class path to include the entire layer. A map layer can have an
-active selection or definition query. The helper walks disjoint object ID
-ranges and checks the output record count for each batch. Keep the source
-unchanged while exporting. If a batch approaches the
-[2 GB shapefile component limit](https://pro.arcgis.com/en/pro-app/latest/tool-reference/appendices/geoprocessing-considerations-for-shapefile-output.htm),
-use fewer records per batch. Only load the completed folder. A failed run
-leaves its partial files in a separate folder ending in `_incomplete`.
+The converter checks the scenario, projection, site IDs and six-face floor
+geometry, cross-checking ground-only rows against DTotalFl_1. It rejects
+unexpected geometry. Adapt those checks before using a different model.
+Only geometry and counts are included. No DBF columns, addresses, valuations,
+parcel identifiers or source archives are needed in the public site.
 
-Alternatively, use **Export Features** with a folder output such as
-`capacity.shp`, NZTM2000 (EPSG 2193) and Z enabled in metres. Include a
-site ID and the measures to analyse. Keep DBF names to ten characters, use
-numeric fields for measures, and check how null values were exported.
+Update `dist/data/capacity/scenarios.json` with the display name and relative
+path to the new overview. Check the data and credits in index.html. Run
+`node scripts/check-published-capacity.mjs` and `node scripts/check-map.mjs`.
+Test the citywide grid, navigation and 3D mesh in a browser before deploying
+the dist directory.
 
-#### Explore a scenario
-
-1. In **Planning → Development potential** use the file picker to select
-   **all** batches for one scenario at once (Ctrl+A in its folder).
-   Include the matching SHP, DBF, PRJ, SHX and CPG files. Each batch needs a
-   unique base name. A missing PRJ implies NZTM2000. Without a DBF only
-   geometry and counts are available.
-2. Under **Map and total**, choose a field such as NET_UNITS. The citywide
-   overview assigns each multipatch once to the 250 m NZTM cell containing
-   its bounding box centre. The shading shows the cell sum or record count.
-   The full-scenario total stays fixed as you move. Repeated site attributes
-   are added for every record. Reconcile the count and sum with ArcGIS
-   before interpreting them as dwellings or floor area.
-3. Select a cell for its total and a closer view. At zoom 15 or above the
-   viewer reads the original model faces for the current map bounds. Dense
-   views stay on the grid until you zoom closer. Select at ground level for
-   the original file, row, Z range and attributes. 2D outlines and picking
-   use approximate convex hulls. Textures are omitted.
-4. For absolute elevations use sea-level mode with terrain enabled and High
-   quality. For relative heights choose height above ground. This adds one
-   terrain sample at the first vertex of each feature. No vertical datum
-   conversion is applied. Check slopes and known sites before analysis.
-5. Use **View full scenario** to return, **Show capacity** to compare with
-   existing buildings, or **Remove** to release the files and index.
-
-The worker scans SHP headers in 4 MiB windows and streams DBF rows. Initial
-indexing time depends on total file size. The index grows with record count.
-Per view, detailed rendering is limited to 2,000 records, 450,000 input points
-and 32 MiB of shape records. A single feature larger than this needs splitting.
-Null shapes and deleted records are excluded. A record with no renderable
-faces can still contribute to the indexed total. Verify model geometry in Pro.
-
-Files remain local and are discarded on reload. Basemaps and terrain still
-make requests for the area being viewed. Other visitors cannot see your import.
-
-Run `python scripts/check-citywide.py` (pyshp, pyproj, Node) for a synthetic
-102,400-record test across two files, including the small fixture in
-`scripts/check-capacity.py`. Pass an empty folder to retain test files.
-The projection and triangulation module uses proj4 2.23.0 and earcut 3.2.4,
-bundled with esbuild 0.28.2. Licences are in dist/vendor/geo-licenses.txt.
+Each gzip-compressed binary tile stores contiguous sites. Each site begins
+with a little-endian unsigned 32-bit volume count and four signed 32-bit
+NZTM bounds in centimetres. Each volume contains eight XYZ corners as
+signed 32-bit centimetres, with fixed wall topology checked against the
+source. The renderer reconstructs the six faces. Serve the .bin files as
+binary without a Content-Encoding header. The bundled projection and
+triangulation module uses proj4 and earcut. See dist/vendor/geo-licenses.txt.

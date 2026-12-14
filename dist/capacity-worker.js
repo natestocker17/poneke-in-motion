@@ -1,17 +1,22 @@
-import {buildIndex,detail} from './citywide.js';
-
-let index,latest;
-self.onmessage=async({data:{files,bounds,id}})=>{
-  latest=id;
+import {nearby} from './capacity-tiles.js';
+let overview,tiles,controller;
+self.onmessage=async({data:{url,bounds,id}})=>{
+  controller?.abort();
+  controller=new AbortController();
+  const {signal}=controller;
   try{
-    if(files){
-      index=await buildIndex(files,(part,parts,count)=>self.postMessage({progress:{part,parts,count}}));
-      self.postMessage({summary:index.summary});
+    if(url){
+      const response=await fetch(url,{signal});
+      if(!response.ok)throw Error('Unable to fetch scenario');
+      const {tiles:index, ...summary}=await response.json();
+      if(summary.version!==1||!summary.count||!index.length)throw Error('Invalid capacity index');
+      overview=url;tiles=index;
+      self.postMessage({summary});
     }else if(bounds){
-      const view=await detail(index,bounds,()=>id!==latest);
-      if(view&&id===latest)self.postMessage({id,view},view.models?.map(m=>m.mesh.buffer)||[]);
+      const view=await nearby(overview,tiles,bounds,signal);
+      if(!signal.aborted)self.postMessage({id,view},view.models?.map(m=>m.mesh.buffer)||[]);
     }
   }catch(error){
-    if(id===latest)self.postMessage({id,error:error.message});
+    if(!signal.aborted)self.postMessage({id,error:'Could not load development models. Try again.'});
   }
 };
