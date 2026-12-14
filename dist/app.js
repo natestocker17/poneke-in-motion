@@ -93,8 +93,8 @@ function createMap() {
         },
         layers: [
           { id: 'background', type: 'background', paint: { 'background-color': '#adcbd6' } },
-          { id: 'street', type: 'raster', source: 'street', paint: { 'raster-saturation': -0.26, 'raster-contrast': 0.07 } },
-          { id: 'aerial', type: 'raster', source: 'aerial', layout: { visibility: 'none' } },
+          { id: 'street', type: 'raster', source: 'street', layout: { visibility: 'none' }, paint: { 'raster-saturation': -0.26, 'raster-contrast': 0.07 } },
+          { id: 'aerial', type: 'raster', source: 'aerial' },
         ],
       },
       ...overview,
@@ -166,7 +166,7 @@ function layerVisible(id, visible) {
 }
 
 const enabled = (key) => !!document.querySelector(`[data-layer="${key}"]`)?.checked;
-let activeBase = 'street';
+let activeBase = 'aerial';
 let simulatedMinute = 495;
 let threeD = !map?.fallback;
 let transit;

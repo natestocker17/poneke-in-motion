@@ -63,8 +63,8 @@
         <p id="texture-note" class="note" role="status"></p>
         <h2>Basemap</h2>
         <div class="segmented" id="basemap" role="group" aria-label="Basemap">
-          <button data-base="street" type="button" aria-pressed="true">Map</button>
-          <button data-base="aerial" type="button" aria-pressed="false">Aerial</button>
+          <button data-base="street" type="button" aria-pressed="false">Map</button>
+          <button data-base="aerial" type="button" aria-pressed="true">Aerial</button>
           <button data-base="history" type="button" aria-pressed="false">History</button>
         </div>
         <div id="history-controls" hidden>
@@ -96,6 +96,10 @@
           <select aria-label="Capacity scenario" id="capacity-scenario" hidden></select>
           <p class="note" id="capacity-note" role="status">Explore possible building forms across Wellington. This scenario does not predict future construction.</p>
           <div id="capacity-controls" hidden>
+            <div id="capacity-opacity-control" hidden>
+              <label class="field-label opacity-label" for="capacity-opacity">Model opacity <output id="capacity-opacity-value" for="capacity-opacity">55%</output></label>
+              <input id="capacity-opacity" type="range" min="0" max="100" step="5" value="55">
+            </div>
             <div id="capacity-key"><div></div><span></span></div>
             <button class="button" id="capacity-zoom">Citywide view</button>
             <button class="button" id="capacity-example">Explore a block</button>

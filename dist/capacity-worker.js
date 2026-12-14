@@ -14,7 +14,7 @@ self.onmessage=async({data:{url,bounds,id}})=>{
       self.postMessage({summary});
     }else if(bounds){
       const view=await nearby(overview,tiles,bounds,signal);
-      if(!signal.aborted)self.postMessage({id,view},view.models?.map(m=>m.mesh.buffer)||[]);
+      if(!signal.aborted)self.postMessage({id,view},[view.corners.buffer]);
     }
   }catch(error){
     if(!signal.aborted)self.postMessage({id,error:'Could not load development models. Try again.'});

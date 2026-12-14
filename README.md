@@ -69,9 +69,11 @@ cell containing the centre of its model bounds. These counts cannot be used
 as dwelling yields. One record can include multiple buildings or homes.
 No feasibility, consent or construction status is inferred.
 
-The overview downloads on first use. At zoom 15 and above a worker streams
-intersecting tiles and decodes only matching sites. A dense view stays on
-the grid until the visitor zooms closer. The 2D outlines are convex hulls,
+Aerial imagery is the default basemap. The overview downloads on first use.
+At zoom 14 and above a worker streams intersecting tiles and decodes matching
+sites. Model opacity defaults to 55% and is adjustable in Planning. The 3D
+renderer draws instanced floor volumes and blends only the nearest surface,
+so internal floors do not obscure the aerial. The 2D outlines are convex hulls,
 also used for selection at ground level. Model base elevations differ from
 the displayed elevation data, especially in the hills. Each site is shifted
 vertically to the map terrain at the centre of its bounds, retaining relative

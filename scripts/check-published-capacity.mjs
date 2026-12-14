@@ -16,9 +16,9 @@ for(const entry of JSON.parse(readFileSync(catalog))){
     assert.equal(t.first,total+1);
     assert.equal(decode(buffer,t,[0,0,1,1]).length,0);
     for(const m of models){
-      assert.ok(m.high>m.low&&m.ring.length>=4&&m.mesh.every(Number.isFinite));
-      assert.deepEqual(m.properties,{});
-      triangles+=m.mesh.length/12;
+      assert.ok(m.high>m.low&&m.ring.length>=4&&m.corners.every(Number.isFinite));
+      assert.equal(m.corners.length,m.volumes*24);
+      triangles+=m.volumes*12;
     }
     total+=models.length;
   }
