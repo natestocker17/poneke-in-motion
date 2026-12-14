@@ -100,19 +100,21 @@
         <p class="note" id="heritage-warning">Select a point or search a listed building by name or address. See City for the colour key.</p>
         <h2>Development potential</h2>
         <div class="capacity">
-          <label for="capacity-file">CityEngine multipatches</label>
+          <label for="capacity-file">Citywide capacity · CityEngine</label>
           <input type="file" id="capacity-file" multiple accept=".shp,.dbf,.prj,.cpg,.shx">
           <label class="field-label" for="z-mode">Vertical coordinates</label>
           <select id="z-mode"><option value="absolute">Elevation above sea level (m)</option><option value="ground">Height above ground (m)</option></select>
-          <p class="note" id="capacity-note" role="status">Select a .shp and matching .dbf together. Files stay in this tab.</p>
+          <p class="note" id="capacity-note" role="status">Select all batches of one scenario together, including matching .dbf files. Files stay in this tab.</p>
           <div id="capacity-controls" hidden>
             <label class="layer-row"><span><i style="--swatch:#1786fc"></i> Show capacity</span><input id="capacity-show" type="checkbox"></label>
-            <label class="field-label" for="capacity-field">Sum a numeric field</label>
+            <label class="field-label" for="capacity-field">Map and total</label>
             <select id="capacity-field"></select><p class="note" id="capacity-sum"></p>
-            <button class="button" id="capacity-zoom">Zoom to model</button>
+            <div id="capacity-key" hidden><div></div><span></span></div>
+            <button class="button" id="capacity-zoom">View full scenario</button>
             <button class="button" id="capacity-clear">Remove</button>
           </div>
-          <details><summary>Export from ArcGIS Pro</summary><p class="note">Select a small area and one scenario. Use Export Features to save multipatches to a folder as a shapefile in NZTM2000 (EPSG:2193), with Z enabled in metres. Include a site ID and any capacity fields. Select the matching files together. Keep each batch under 40 MB. In 2D the outlines show approximate convex hulls. Textures are omitted.</p></details>
+          <button class="button" id="capacity-cancel" hidden>Cancel import</button>
+          <details><summary>Export from ArcGIS Pro</summary><p class="note">Use Export Features with NZTM2000 (EPSG 2193), Z in metres and a shapefile output. For a whole geodatabase layer, use the <a href="https://github.com/natestocker17/poneke-in-motion/blob/main/scripts/export-cityengine.py" target="_blank" rel="noopener">batch exporter</a>. Select all SHP, DBF, PRJ, CPG and SHX files together. Keep scenarios separate. Include a site ID and numeric fields such as NET_UNITS. Only sum values recorded once per development.</p></details>
         </div>
         <h2>Natural hazards</h2>
         <label class="layer-row"><span><i style="--swatch:#50bfeb"></i> Flood inundation · low</span><input type="checkbox" data-layer="flood"></label>
