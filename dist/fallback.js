@@ -1,5 +1,6 @@
 // Keep the data tools available on browsers without a working WebGL context.
 import { zoneColour } from './spatial.js';
+import { legend } from './heritage.js';
 import { modeColours } from './transit.js';
 import { trafficRadius } from './scene-extras.js';
 
@@ -70,6 +71,7 @@ export function createFallback(overview, bounds) {
   function featureColor(layer, feature) {
     const id = layer.config.id;
     const p = feature.properties;
+    if(id==='heritage-sites'|| (id==='footprints' && layer.color?.[0]==='match'))return (legend[p.heritageKind]||legend.unknown)[0];
     if (id.startsWith('vehicle-') || id === 'metlink-routes') return modeColours[p.mode] || '#fff';
     if (id === 'footprints' && Array.isArray(layer.color)) {
       return p.height >= 62 ? '#7f4267' : p.height >= 30 ? '#d66c62' : p.height >= 12 ? '#e8a879' : '#ebd6aa';
@@ -114,7 +116,7 @@ export function createFallback(overview, bounds) {
       layer.instance = null;
     }
     if (!visible || config.type === 'fill-extrusion' || config.type === 'symbol') return;
-    const pane = (config.id === 'vehicle-hit' || config.id === 'traffic-counts') ? 'vehicles'
+    const pane = (['vehicle-hit','traffic-counts','capacity-outline','heritage-sites'].includes(config.id)) ? 'vehicles'
       : (config.id === 'footprints' || config.id === 'earthquakes' ? 'footprints' : 'planning');
     const collection = data.get(config.source)?.value;
     if (!collection?.features?.length) return;
@@ -125,7 +127,7 @@ export function createFallback(overview, bounds) {
       style(feature) {
         const color = featureColor(layer, feature);
         if (config.type === 'line') return { color, weight: config.id === 'metlink-routes' ? 2 : config.paint['line-width'], dashArray: config.id==='height-edge' ? '6 3' : undefined, opacity: .75, fill: false };
-        return { fillColor: color, fillOpacity: config.paint?.['fill-opacity'] ?? .4, stroke: false };
+        return { fillColor: color, fillOpacity: layer.color?.[0]==='match' && config.id==='footprints' ? .88 : config.paint?.['fill-opacity'] ?? .4, stroke: false };
       },
       pointToLayer(feature, latlng) {
         const quake = config.id === 'earthquakes';

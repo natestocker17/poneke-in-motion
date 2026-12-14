@@ -37,3 +37,50 @@ History and Plan view hide the model and the shortcut restores it. Repeat
 without WebGL2 to verify the labelled fixed-angle image, ground-level inspection
 and timetable controls. The model survey and LiDAR estimates have different
 dates. The plan snapshots are indicative and coverage is partial.
+
+## Heritage and development potential
+
+[Open the public map](https://natestocker17.github.io/poneke-in-motion/). Choose
+**City → Building colour → Heritage** or enable schedule points and heritage
+areas under Planning. Try searching for St James Theatre or SCHED1 67.1.
+
+Run `python scripts/prepare-heritage.py` with Shapely 2 after updating the LINZ
+roof files. The 14 December 2026 snapshot uses the WCC 2024 District Plan
+MapServer layers 67, 68, 73 and 74. A schedule point must fall inside exactly
+one roof. A mapped extent or area has to cover over half the roof. SCHED1
+takes precedence. Unresolved area matches stay separate from explicit
+non-heritage records. Unmatched buildings may still have legal protection.
+Confirm against [the ePlan](https://eplan.wellington.govt.nz/).
+The 2000 plan inventory is linked by reference and proximity for historical
+context. Direct Wellington City Heritage links are curated in
+`scripts/heritage-reports.json`. Verify links and dates when refreshing.
+
+### Load a CityEngine scenario without publishing the files
+
+1. In ArcGIS Pro select a few sites from one multipatch scenario. Keep Z values
+   in metres. Use **Export Features** with a folder output such as
+   `capacity.shp`, NZTM2000 (EPSG 2193) and Z enabled. Alternatively see
+   [the ArcPy helper](scripts/export-cityengine.py). Only export fields you need.
+2. Use short DBF names such as SITE_ID, SCENARIO, NET_UNITS and GFA_M2. Keep
+   numeric fields numeric. Check for null substitutions and duplicated totals
+   if one development is split across several multipatches.
+3. Under **Planning → Development potential**, select SHP, DBF, PRJ, SHX and
+   CPG together. The reader expects MultiPatch type 31 and assumes NZTM if
+   PRJ is absent. The limit is 40 MiB and 1.2 million triangles per import.
+4. For absolute survey heights keep sea-level mode, turn terrain on and select
+   High. For Z coordinates relative to ground choose height above ground.
+   This adds one terrain sample at the first vertex of each feature. It does
+   not convert vertical datums. Check slopes and known sites before analysis.
+5. Toggle Show capacity to compare with existing buildings. Select at ground
+   level for attributes. Outlines and picking use approximate convex hulls,
+   including in courtyards. The sum counts each numeric record once. Remove
+   clears the import. Reloading also discards it.
+
+Models are processed locally in a worker. Basemaps and terrain still make
+requests for the area being viewed. Imported files are not committed, saved
+or shared with other viewers. Only geometry and DBF data are supported.
+
+Test with `python scripts/check-capacity.py` (pyshp, pyproj, Node). Pass an
+existing folder to keep the synthetic two-building test fixture. The bundled
+projection and triangulation module uses proj4 2.23.0 and earcut 3.2.4, bundled
+with esbuild 0.28.2 as ES modules. Licences are in dist/vendor/geo-licenses.txt.

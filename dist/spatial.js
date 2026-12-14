@@ -53,6 +53,7 @@ export function planDetail(id,p) {
     height: 'Height control · '+(p.HeightControl_Metres==null ? p.Name : p.HeightControl_Metres+' m'),
     flood: 'Flood inundation · '+p.DP_HazardRanking,
     tsunami: 'Tsunami · '+p.DP_HazardRanking,
+    'heritage-areas':'SCHED3 · '+p.DPRef+' · '+p.Name,
     heritage: 'Heritage · '+p.Name
   }[id];
   return [label, p.Status].filter(Boolean).join(' · ');
