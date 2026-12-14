@@ -3,6 +3,9 @@ import { setupTransit } from './transit.js';
 import { createFallback } from './fallback.js';
 import { setupSceneExtras } from './scene-extras.js';
 
+import { initHeritage, colours } from './heritage.js';
+import { setupCapacity } from './capacity.js';
+let heritage, capacity, refreshHeritageTags;
 const inspect = {};
 let refreshBuildings;
 const byId = (id) => document.getElementById(id);
@@ -34,6 +37,7 @@ const tourStops = locations.slice(0, 6);
 const planLayers = {
   zoning: { code: 122, color: '#ae79de', label: 'District Plan zone' },
   height: { code: 124, color: '#f1a43b', label: 'Mapped height control' },
+  'heritage-areas': {code:73,color:'#9459c7',label:'Heritage area'},
   heritage: { code: 68, color: '#ee72b5', label: 'Heritage building extent' },
   flood: { code: 61, color: '#2a9fde', label: 'Flood inundation area' },
   tsunami: { code: 53, color: '#f27c6a', label: 'Tsunami · medium hazard area' },
@@ -135,7 +139,7 @@ function clearPopup() {
   activePopup?.remove();
   activePopup = null;
 }
-function popup(title, detail, center) {
+function popup(title, detail, center, links) {
   clearPopup();
   const node = document.createElement('div');
   const heading = document.createElement('strong');
@@ -143,6 +147,15 @@ function popup(title, detail, center) {
   const text = document.createElement('small');
   text.textContent = detail;
   node.append(heading, text);
+  node.className='map-detail';
+  for (const [label,url] of links||[]) {
+    const a=document.createElement('a');
+    a.textContent=label;
+    a.href=url;
+    a.target='_blank';
+    a.rel='noopener noreferrer';
+    node.append(a);
+  }
   activePopup = map.fallback ? map.popup(center,node)
     : new window.maplibregl.Popup({ closeOnClick:true }).setLngLat(center).setDOMContent(node).addTo(map);
   return activePopup;
@@ -183,12 +196,16 @@ function viewMode() {
   layerVisible('buildings', threeD && showBuildings);
   layerVisible('footprints', !threeD && showBuildings);
   sceneExtras?.updateView();
+  capacity?.update();
 }
 function flyTo(place, showPopup = false) {
   if (!map?.loaded() && !map?.getLayer('street')) return;
   clearPopup();
   map.flyTo({ ...place, center: place.center, zoom: place.zoom || 15.7, bearing: place.bearing ?? -18, pitch: threeD ? (place.pitch ?? 56) : 0, duration: 1500, essential: false });
-  if (showPopup) popup(place.name, place.text || 'Address search result', place.center);
+  if(showPopup && place.record!=null){
+    const item=heritage.describe(null,place.record);
+    popup(item.title,[...item.lines].join('\n'),place.center,item.links);
+  } else if (showPopup) popup(place.name, place.text || 'Address search result', place.center);
 }
 byId('home').addEventListener('click', () => { transit?.stopFollow(); flyTo(overview); });
 byId('view').addEventListener('click', () => {
@@ -284,7 +301,7 @@ function showResults(places, message = '') {
 search.addEventListener('input', () => {
   searchSequence += 1;
   const term = normal(search.value);
-  const places = term ? locations.filter((place) => normal(place.name).includes(term)).slice(0, 7) : [];
+  const places = term ? [...(heritage?.find(term,normal)||[]),...locations.filter(place=>normal(place.name).includes(term))].slice(0,7) : [];
   showResults(places, term && !places.length ? 'Press Enter to search addresses.' : '');
 });
 search.addEventListener('keydown', async (event) => {
@@ -317,9 +334,16 @@ function addBuildings() {
   });
   byId('building-style').addEventListener('change', () => {
     const height = byId('building-style').value === 'height';
+    const shade = byId('building-style').value === 'heritage';
+    byId('heritage-legend').hidden=!shade;
+    if(shade){
+      if(activeBase==='history') document.querySelector('[data-base="street"]').click();
+      if(!enabled('buildings')) document.querySelector('[data-layer="buildings"]').click();
+    }
+    if(!map.fallback) map.setPaintProperty('footprints','fill-opacity',shade ? .88 : .55);
     byId('height-legend').hidden = !height;
-    map.setPaintProperty('buildings', 'fill-extrusion-color', height ? heightRamp : defaultHeightColor);
-    map.setPaintProperty('footprints', 'fill-color', height ? heightRamp : '#987a67');
+    map.setPaintProperty('buildings', 'fill-extrusion-color', shade ? colours : height ? heightRamp : defaultHeightColor);
+    map.setPaintProperty('footprints', 'fill-color', shade ? colours : height ? heightRamp : '#987a67');
   });
 
   const endpoints = [
@@ -332,7 +356,10 @@ function addBuildings() {
   let controller, manifest, current = '', revision=0;
   let wccUnavailable = false;
   const cache = new Map();
+  let active=empty();
   function apply(data) {
+    active=data;
+    if (heritage) data.features.forEach(heritage.tag);
     inspect.buildings = indexPolygons(data.features);
     map.getSource('building-data').setData(data);
   }
@@ -369,6 +396,7 @@ function addBuildings() {
       }));
       if (ticket!==revision) return;
       cached.features=sets.flat();
+      for(const f of cached.features) f.properties.localRoof=true;
       if (current!==next) apply(cached);
       current=next;
       note.textContent=outside ? 'Zoom in for neighbourhood footprints.' : '';
@@ -428,6 +456,7 @@ function addBuildings() {
   }
 
   refreshBuildings = viewportBuildings;
+  refreshHeritageTags=()=>apply(active);
   map.on('moveend', viewportBuildings);
   document.querySelector('[data-layer="buildings"]').addEventListener('change', () => { viewMode(); viewportBuildings(); });
   viewportBuildings();
@@ -512,11 +541,18 @@ function addEarthquakes() {
 
 function featureClick(event) {
   clearPopup();
-  const ids = ['vehicle-hit', 'traffic-counts', 'earthquakes', 'buildings', 'footprints', ...Object.keys(planLayers).map((id) => id + '-fill')].filter((id) => map.getLayer(id));
+  const ids = ['heritage-sites','capacity-outline','vehicle-hit', 'traffic-counts', 'earthquakes', 'buildings', 'footprints', ...Object.keys(planLayers).map((id) => id + '-fill')].filter((id) => map.getLayer(id));
   const features = event.features ?? map.queryRenderedFeatures(event.point, { layers: ids });
   const vehicle = features.find((feature) => feature.layer.id === 'vehicle-hit');
   if (vehicle && transit) { transit.follow(vehicle.properties.tripKey); return; }
   transit?.stopFollow();
+  const marker=features.find(f=>f.layer.id==='heritage-sites');
+  if(marker){
+    const item=heritage.describe(null,marker.properties.i);
+    popup(item.title,[...item.lines].join('\n'),event.lngLat,item.links);
+    return;
+  }
+  if(capacity?.inspect(event,features))return;
   const traffic = features.find((feature) => feature.layer.id === 'traffic-counts');
   if (traffic) {
     const p = traffic.properties;
@@ -554,7 +590,9 @@ function featureClick(event) {
     lines.add('Building · '+Number(building.height).toFixed(1)+' m · '+method);
   }
   if (surface && !building) lines.add('WCC 2022 model · no matching height at this point');
-  if (lines.size) popup(plan?'Mapped layers at this point':building?.name||'Building footprint',[...lines].join('\n'),event.lngLat);
+  const item=building && heritage?.describe(building);
+  if (lines.size) popup(item?.title||(plan?'Mapped layers at this point':building?.name||'Building footprint'),
+    [...(item?.lines||[]),...lines].join('\n'),event.lngLat,item?.links);
 }
 async function weather() {
   try {
@@ -598,6 +636,13 @@ if (map) {
       if (wasNight !== night) lighting();
     });
     sceneExtras = setupSceneExtras(map, { loadJSON, is3D: () => threeD, flyTo, transport: transit, popup, applyTerrain: terrain });
+    heritage=initHeritage(map,loadJSON,refreshHeritageTags);
+    byId('heritage-view').onclick=()=>{
+      showTab('city');
+      byId('building-style').value='heritage';
+      byId('building-style').dispatchEvent(new Event('change'));
+    };
+    capacity=setupCapacity(map,{flyTo,popup,clearPopup,is3D:()=>threeD,historic:()=>activeBase==='history',stop:()=>transit.stopFollow()});
     map.on('click', featureClick);
     byId('map-panel').addEventListener('change', clearPopup);
     byId('plan-view').addEventListener('click',()=>{

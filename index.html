@@ -56,8 +56,9 @@
           <option value="low">Low</option><option value="balanced">Balanced</option><option value="high" selected>High</option>
         </select></div><div><label class="field-label" for="building-style">Building colour</label>
         <select id="building-style">
-          <option value="neutral">City model</option><option value="height">Height</option>
+          <option value="neutral">City model</option><option value="height">Height</option><option value="heritage">Heritage</option>
         </select></div></div>
+        <div id="heritage-legend" hidden><p>Indicative roof matches · 14 Dec 2026</p></div>
         <p id="quality-note" class="note"></p>
         <p id="texture-note" class="note" role="status"></p>
         <h2>Basemap</h2>
@@ -92,7 +93,27 @@
         <label class="layer-row"><span><i style="--swatch:#bca3ef"></i> Zones</span><input type="checkbox" data-layer="zoning"></label>
         <div id="zone-legend" hidden></div>
         <label class="layer-row"><span><i style="--swatch:#f3b058"></i> Height control areas</span><input type="checkbox" data-layer="height"></label>
-        <label class="layer-row"><span><i style="--swatch:#e879b2"></i> Heritage · decision extents</span><input type="checkbox" data-layer="heritage"></label>
+        <label class="layer-row"><span><i style="--swatch:#e879b2"></i> Listed extents · 8 sites</span><input type="checkbox" data-layer="heritage"></label>
+        <label class="layer-row"><span><i style="--swatch:#9763d0"></i> Heritage areas · SCHED3</span><input type="checkbox" data-layer="heritage-areas"></label>
+        <label class="layer-row"><span><i style="--swatch:#b11c55"></i> Heritage schedule points</span><input type="checkbox" data-layer="heritage-sites"></label>
+        <button class="button" id="heritage-view">Colour buildings by heritage</button>
+        <p class="note" id="heritage-warning">Select a point or search a listed building by name or address. See City for the colour key.</p>
+        <h2>Development potential</h2>
+        <div class="capacity">
+          <label for="capacity-file">CityEngine multipatches</label>
+          <input type="file" id="capacity-file" multiple accept=".shp,.dbf,.prj,.cpg,.shx">
+          <label class="field-label" for="z-mode">Vertical coordinates</label>
+          <select id="z-mode"><option value="absolute">Elevation above sea level (m)</option><option value="ground">Height above ground (m)</option></select>
+          <p class="note" id="capacity-note" role="status">Select a .shp and matching .dbf together. Files stay in this tab.</p>
+          <div id="capacity-controls" hidden>
+            <label class="layer-row"><span><i style="--swatch:#1786fc"></i> Show capacity</span><input id="capacity-show" type="checkbox"></label>
+            <label class="field-label" for="capacity-field">Sum a numeric field</label>
+            <select id="capacity-field"></select><p class="note" id="capacity-sum"></p>
+            <button class="button" id="capacity-zoom">Zoom to model</button>
+            <button class="button" id="capacity-clear">Remove</button>
+          </div>
+          <details><summary>Export from ArcGIS Pro</summary><p class="note">Select a small area and one scenario. Use Export Features to save multipatches to a folder as a shapefile in NZTM2000 (EPSG:2193), with Z enabled in metres. Include a site ID and any capacity fields. Select the matching files together. Keep each batch under 40 MB. In 2D the outlines show approximate convex hulls. Textures are omitted.</p></details>
+        </div>
         <h2>Natural hazards</h2>
         <label class="layer-row"><span><i style="--swatch:#50bfeb"></i> Flood inundation · low</span><input type="checkbox" data-layer="flood"></label>
         <label class="layer-row"><span><i style="--swatch:#f28a76"></i> Tsunami · medium hazard</span><input type="checkbox" data-layer="tsunami"></label>
@@ -151,6 +172,7 @@
     <div class="dialog-head"><h2 id="source-title">Data &amp; sources</h2><form method="dialog"><button class="icon" aria-label="Close sources">×</button></form></div>
     <dl>
       <dt>Buildings</dt><dd><a href="https://gis.wcc.govt.nz/arcgis/rest/services/PropertyAndBoundaries/BuildingFootprints/MapServer/0" target="_blank" rel="noopener">Wellington City Council Building Footprints</a>. Heights are approximate. The city building snapshot uses <a href="https://data.linz.govt.nz/layer/101290-nz-building-outlines/" target="_blank" rel="noopener">LINZ roof outlines</a> and 2025 Wellington City LiDAR supplied by Wellington City Council and distributed by LINZ. Outlines without measured heights use an illustrative height of 4.5 m. The High preset loads web tiles adapted from the <a href="https://www.arcgis.com/home/item.html?id=532e252682f643f6add26201312c4b30" target="_blank" rel="noopener">2022 WCC/AAM textured models</a> in Wellington Central and Te Aro. The models reflect the survey date. In browsers without WebGL2 the map shows a fixed-angle rendering. Select at ground level for separate footprint estimates. Heights and plan boundaries are indicative. Copyright Wellington City Council and AAM Ltd, licensed CC BY 4.0.</dd>
+      <dt>Heritage · 14 December 2026</dt><dd>Wellington City Council <a href="https://gis.wcc.govt.nz/arcgis/rest/services/2024DistrictPlan/2024DistrictPlan/MapServer/67" target="_blank" rel="noopener">SCHED1 points</a> and extents, <a href="https://gis.wcc.govt.nz/arcgis/rest/services/2024DistrictPlan/2024DistrictPlan/MapServer/74" target="_blank" rel="noopener">SCHED3 points</a> and boundaries. Points must fall inside a single LINZ roof. Polygons must cover over half the roof. Individual listings take priority. A single roof may include multiple premises. Missing matches do not establish an absence of protection. Check the ePlan, including structures, exclusions and partial protection. Historical years come from the <a href="https://gis.wcc.govt.nz/arcgis/rest/services/DistrictPlan/DistrictPlan/MapServer/28" target="_blank" rel="noopener">legacy WCC heritage layer</a>. <a href="https://wellingtoncityheritage.org.nz/" target="_blank" rel="noopener">Wellington City Heritage</a> provides historical reports, which can predate plan changes.</dd>
       <dt>Planning</dt><dd><a href="https://gis.wcc.govt.nz/arcgis/rest/services/2024DistrictPlan/2024DistrictPlan/MapServer" target="_blank" rel="noopener">WCC District Plan map service</a>. The map uses simplified snapshots of published WCC layers, including decision-version zoning, height and heritage layers. Consult the ePlan for all extents, applicable rules and legal status.</dd>
       <dt>Transport</dt><dd><a href="https://www.metlink.org.nz/legal/general-transit-feed-specification" target="_blank" rel="noopener">Metlink scheduled GTFS</a> for selected city routes. Markers interpolate between scheduled stops. Live positions, disruptions and actual departure times are outside this version.</dd>
       <dt>Terrain and maps</dt><dd>Mapzen terrain tiles, Esri World Topographic Map and Esri World Imagery. High quality uses the WCC/LINZ 2025 ground model across the central city. Tree positions are indicative placements inside WCC canopy polygons, sized using 2025 LINZ LiDAR. The harbour animation uses the <a href="https://data.linz.govt.nz/layer/51153-nz-coastlines-and-islands-polygons-topo-150k/" target="_blank" rel="noopener">LINZ Topo50 shoreline</a>. Harbour waves are illustrative.</dd>
