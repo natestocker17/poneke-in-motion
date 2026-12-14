@@ -71,6 +71,7 @@ export function createFallback(overview, bounds) {
   function featureColor(layer, feature) {
     const id = layer.config.id;
     const p = feature.properties;
+    if(id==='capacity-outline')return p.color;
     if(id==='heritage-sites'|| (id==='footprints' && layer.color?.[0]==='match'))return (legend[p.heritageKind]||legend.unknown)[0];
     if (id.startsWith('vehicle-') || id === 'metlink-routes') return modeColours[p.mode] || '#fff';
     if (id === 'footprints' && Array.isArray(layer.color)) {
@@ -155,6 +156,10 @@ export function createFallback(overview, bounds) {
       }
     },
     getZoom: () => base.getZoom(),
+    getMaxBounds: () => bounds,
+    getMinZoom: () => base.getMinZoom(),
+    setMaxBounds: box => base.setMaxBounds(box.map(ll)),
+    setMinZoom: zoom => base.setMinZoom(zoom),
     getBounds: () => base.getBounds(),
     getCenter: () => base.getCenter(),
     getLayer: (id) => layers.get(id)?.config,

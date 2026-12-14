@@ -236,3 +236,7 @@ dialog dd { margin: 3px 0 0; color: #cadbdd; line-height: 1.45; }
 .map-detail strong {font-size:.95rem}
 .map-detail a {display:inline-block;font-size:.8rem;color:#006465!important;padding:6px 9px 0 0}
 .results {max-height:50vh;overflow:auto}
+#capacity-key {font-size:.76rem;color:#c7d9e1;margin:8px 0}
+#capacity-key div {height:8px;border-radius:4px;margin-bottom:4px;background:linear-gradient(90deg,#a8edf1,#3198df,#15328b)}
+.capacity a {color:var(--accent)}
+#capacity-sum {color:var(--accent)}
