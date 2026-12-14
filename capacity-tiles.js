@@ -1,6 +1,9 @@
-import {makeModel,toNZTM,toDegrees} from './multipatch.js';
+import {hull,toNZTM,toDegrees} from './multipatch.js';
 
-const faces=[[0,1,2,3],[4,5,6,7],[1,0,5,4],[0,3,6,5],[3,2,7,6],[2,1,4,7]];
+// Project around Wellington to preserve precision in the shared float buffer.
+const radius=6378137;
+const project=([lon,lat])=>[radius*lon*Math.PI/180,radius*Math.asinh(Math.tan(lat*Math.PI/180))];
+const origin=project([174.78,-41.28]);
 const intersects=([w,s,e,n],[x,y,u,v])=>e>=x&&n>=y&&w<=u&&s<=v;
 
 export function decode(buffer,tile,viewport){
@@ -13,20 +16,22 @@ export function decode(buffer,tile,viewport){
     const box=[4,8,12,16].map(i=>data.getInt32(pos+i,true)/100);
     pos+=20;
     if(!intersects(viewport,box)){pos+=96*volumes;continue;}
-    const points=[],patches=[];
-    for(let v=0;v<volumes;v++){
-      const corners=[];
-      for(let i=0;i<8;i++){
-        const p=[0,4,8].map(j=>data.getInt32(pos+j,true)/100);
-        corners.push(p);points.push(p);
-        pos+=12;
-      }
-      for(const face of faces)patches.push({type:2,pts:face.map(k=>corners[k])});
+    const corners=new Float32Array(volumes*24);
+    const locations=new Map();
+    let low=Infinity,high=-Infinity;
+    for(let i=0;i<corners.length;i+=3){
+      const x=data.getInt32(pos,true)/100,y=data.getInt32(pos+4,true)/100;
+      const z=data.getInt32(pos+8,true)/100;
+      pos+=12;
+      const key=x+','+y;
+      if(!locations.has(key))locations.set(key,{xy:[x,y],meters:project(toDegrees([x,y]))});
+      const {meters}=locations.get(key);
+      corners[i]=meters[0]-origin[0];corners[i+1]=meters[1]-origin[1];corners[i+2]=z;
+      low=Math.min(low,z);high=Math.max(high,z);
     }
-    const model=makeModel(points,patches,row);
-    if(!model)throw Error('Unrenderable capacity model');
-    model.anchor=toDegrees([(box[0]+box[2])/2,(box[1]+box[3])/2]);
-    models.push(model);
+    const ring=hull(Array.from(locations.values(),p=>p.xy));
+    const anchor=toDegrees([(box[0]+box[2])/2,(box[1]+box[3])/2]);
+    models.push({row,low,high,ring,anchor,corners,volumes});
   }
   if(pos!==buffer.byteLength)throw Error('Unexpected capacity tile length');
   return models;
@@ -49,23 +54,30 @@ async function loadTile(url,signal){
 }
 
 export async function nearby(overview,tiles,[w,s,e,n],signal){
-  const corners=[[w,s],[w,n],[e,s],[e,n]].map(p=>toNZTM(p));
-  const x=corners.map(p=>p[0]),y=corners.map(p=>p[1]);
+  const extent=[[w,s],[w,n],[e,s],[e,n]].map(p=>toNZTM(p));
+  const x=extent.map(p=>p[0]),y=extent.map(p=>p[1]);
   const viewport=[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];
   const hits=tiles.filter(tile=>intersects(tile.box,viewport));
   const models=[];
-  let bytes=0;
+  let length=0;
   for(let i=0;i<hits.length;i+=4){
     const batch=hits.slice(i,i+4);
     const data=await Promise.all(batch.map(t=>loadTile(new URL(t.file,overview).href,signal)));
     for(const [j,tile] of batch.entries()){
       signal.throwIfAborted();
       for(const model of decode(data[j],tile,viewport)){
-        bytes+=model.mesh.byteLength;
-        if(models.length>=2500||bytes>32*1024*1024)return {dense:true};
+        length+=model.corners.length;
         models.push(model);
       }
     }
   }
-  return {models};
+  // One instance per floor volume, including all eight original XYZ corners.
+  const corners=new Float32Array(length);
+  let offset=0;
+  for(const m of models){
+    corners.set(m.corners,offset);
+    offset+=m.corners.length;
+    delete m.corners;
+  }
+  return {models,corners,origin};
 }

@@ -51,8 +51,8 @@ export function createFallback(overview, bounds) {
   }
   function raster(id, url, attribution) {
     const layer = L.tileLayer(url, { attribution, maxNativeZoom: 19, maxZoom: 19 });
-    layers.set(id, { instance: layer, visible: id === 'street', config: { id, type: 'raster' } });
-    if (id === 'street') layer.addTo(base);
+    layers.set(id, { instance: layer, visible: id === 'aerial', config: { id, type: 'raster' } });
+    if (id === 'aerial') layer.addTo(base);
   }
   raster('street', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', 'World Topographic Map &copy; Esri and data contributors');
   raster('aerial', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', '&copy; Esri and imagery contributors');
@@ -176,6 +176,9 @@ export function createFallback(overview, bounds) {
       if (property.endsWith('-color')) {
         layer.color = value;
         render(layer);
+      } else if (property === 'fill-opacity' && id === 'capacity-outline') {
+        layer.config.paint[property]=value;
+        layer.instance?.setStyle({fillOpacity:value});
       } else if (property === 'raster-opacity') {
         layer.instance.setOpacity(value);
       } else if (property === 'raster-brightness-max') {

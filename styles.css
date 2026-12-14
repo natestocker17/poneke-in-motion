@@ -133,7 +133,7 @@ dialog dd { margin: 3px 0 0; color: #cadbdd; line-height: 1.45; }
 
 #basemap button { flex: 1; width: auto; }
 #history-controls { padding-bottom: 5px; }
-#history-opacity { display: block; width: 100%; margin: 6px 0; accent-color: var(--accent); }
+#history-opacity, #capacity-opacity { display: block; width: 100%; margin: 6px 0; accent-color: var(--accent); }
 .opacity-label { display: flex; justify-content: space-between; }
 .opacity-label output { font-variant-numeric: tabular-nums; color: var(--ink); }
 .note:empty { display: none; }
