@@ -30,10 +30,10 @@ source dates, field names, licence terms and coverage before publishing changes.
 
 ## Verification
 
-In a WebGL2 browser, open the city model shortcut, rotate and tilt between
-Wellington Central and Te Aro, select a roof, and compare with Height colouring.
-Confirm an unavailable model tile leaves the simpler geometry visible. Check
-History and Plan view hide the model and the shortcut restores it. Repeat
+In a WebGL2 browser, select High graphics quality and City model colouring,
+rotate and tilt between Wellington Central and Te Aro, select a roof, and
+compare with Height colouring. Confirm an unavailable model tile leaves the
+simpler geometry visible. Check that Plan view hides the model. Repeat
 without WebGL2 to verify the labelled fixed-angle image, ground-level inspection
 and timetable controls. The model survey and LiDAR estimates have different
 dates. The plan snapshots are indicative and coverage is partial.
@@ -43,6 +43,11 @@ dates. The plan snapshots are indicative and coverage is partial.
 [Open the public map](https://natestocker17.github.io/poneke-in-motion/). Choose
 **City → Building colour → Heritage** or enable schedule points and heritage
 areas under Planning. Try searching for St James Theatre or SCHED1 67.1.
+The area dropdown in City and Planning filters existing buildings and schedule
+points. It includes roofs matched by area overlap or by a SCHED3 point.
+Check that Cuba Street shows 138 matched roofs, Red Rocks six and Dixon
+Street Steps only its boundary. All buildings clears the filter. The 2022
+textured tiles are hidden while filtering because a tile spans many buildings.
 
 Run `python scripts/prepare-heritage.py` with Shapely 2 after updating the LINZ
 roof files. The 14 December 2026 snapshot uses the WCC 2024 District Plan
@@ -57,11 +62,17 @@ context. Direct Wellington City Heritage links are curated in
 
 ### Built-in citywide development potential
 
-Open **Planning → CityEngine models** to compare the comprehensive
-redevelopment scenario with existing buildings in Island Bay. **Citywide
-view** opens a 250 m grid. Select a cell to inspect its buildings or use
-**Explore a block** to return to Island Bay. The existing buildings layer
-remains independently controlled in the City tab.
+Open **Planning → Development capacity models** at any position. The layer
+keeps the current camera and the existing buildings setting. **Citywide view**
+opens a 250 m grid. Select a cell to inspect its buildings or use **Explore
+a block** to visit Island Bay. **Zones** applies the District Plan palette to
+each model using the centre of its bounds. Unmatched models remain blue.
+The overview grid always represents site counts.
+
+Run `python scripts/prepare-map-filters.py` with Shapely 2 after refreshing
+planning and heritage data to restore citywide coverage from WCC's Zones
+Minister Decision layer and supplementary LINZ roofs at Red Rocks and
+Mestanes Bay. The latter have illustrative 4.5 m heights.
 
 The supplied CapacityModelsAll export contains 56,771 unique HBA site IDs
 with DevType `Comp Redev`. 54,883 have modelled building geometry. The other

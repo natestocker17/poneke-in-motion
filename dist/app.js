@@ -167,18 +167,9 @@ function layerVisible(id, visible) {
 
 const enabled = (key) => !!document.querySelector(`[data-layer="${key}"]`)?.checked;
 let activeBase = 'aerial';
-let simulatedMinute = 495;
 let threeD = !map?.fallback;
 let transit;
 let sceneExtras;
-
-function lighting() {
-  if (!map?.getLayer('street')) return;
-  const night = enabled('lighting') && (simulatedMinute < 370 || simulatedMinute > 1160);
-  map.setPaintProperty('street', 'raster-brightness-max', night ? 0.42 : 1);
-  map.setPaintProperty('aerial', 'raster-brightness-max', night ? 0.52 : 1);
-  map.setLight({ anchor: 'map', color: night ? '#a1b5f5' : '#fff7e7', intensity: night ? 0.24 : 0.38, position: [1.15, 205, 38] });
-}
 
 function terrain() {
   const high = byId('graphics-quality').value === 'high';
@@ -192,7 +183,7 @@ function viewMode() {
   byId('view').textContent = threeD ? '3D' : '2D';
   byId('view').setAttribute('aria-pressed', String(threeD));
   terrain();
-  const showBuildings = activeBase !== 'history' && enabled('buildings');
+  const showBuildings = enabled('buildings');
   layerVisible('buildings', threeD && showBuildings);
   layerVisible('footprints', !threeD && showBuildings);
   sceneExtras?.updateView();
@@ -222,29 +213,9 @@ document.querySelectorAll('[data-base]').forEach((button) => button.addEventList
   document.querySelectorAll('[data-base]').forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
   layerVisible('street', activeBase === 'street');
   layerVisible('aerial', activeBase !== 'street');
-  sceneExtras?.showHistory(activeBase === 'history');
-  document.querySelector('.player').hidden = activeBase === 'history';
   refreshBuildings?.();
   viewMode();
 }));
-
-byId('texture-focus').addEventListener('click', ()=>{
-  if (!sceneExtras) return;
-  transit.stopFollow();
-  if (activeBase==='history') document.querySelector('[data-base="street"]').click();
-  if (!map.fallback) {
-    threeD=true;
-    document.querySelector('[data-layer="terrain"]').checked=true;
-  }
-  document.querySelector('[data-layer="buildings"]').checked=true;
-  for (const [id,value] of [['building-style','neutral'],['graphics-quality','high']]) {
-    byId(id).value=value;
-    byId(id).dispatchEvent(new Event('change'));
-  }
-  viewMode();
-  if (matchMedia('(max-width: 700px)').matches) panelOpen(false);
-  flyTo({center:[174.77555,-41.28555],zoom:16.3,pitch:59,bearing:-25});
-});
 
 let tourIndex = 0;
 const tourCard = byId('tour-card');
@@ -337,7 +308,6 @@ function addBuildings() {
     const shade = byId('building-style').value === 'heritage';
     byId('heritage-legend').hidden=!shade;
     if(shade){
-      if(activeBase==='history') document.querySelector('[data-base="street"]').click();
       if(!enabled('buildings')) document.querySelector('[data-layer="buildings"]').click();
     }
     if(!map.fallback) map.setPaintProperty('footprints','fill-opacity',shade ? .88 : .55);
@@ -360,13 +330,14 @@ function addBuildings() {
   function apply(data) {
     active=data;
     if (heritage) data.features.forEach(heritage.tag);
-    inspect.buildings = indexPolygons(data.features);
-    map.getSource('building-data').setData(data);
+    const features = heritage ? heritage.filter(data.features) : data.features;
+    inspect.buildings = indexPolygons(features);
+    map.getSource('building-data').setData({ ...data, features });
   }
   async function viewportBuildings() {
     const ticket = ++revision;
     controller?.abort();
-    if (activeBase==='history' || (!enabled('buildings') && !Object.keys(planLayers).some(enabled))) {
+    if ((!enabled('buildings') && !Object.keys(planLayers).some(enabled))) {
       note.textContent='';
       return;
     }
@@ -400,6 +371,10 @@ function addBuildings() {
       if (current!==next) apply(cached);
       current=next;
       note.textContent=outside ? 'Zoom in for neighbourhood footprints.' : '';
+      if (byId('heritage-area').value) {
+        note.textContent='';
+        return;
+      }
       if (!outside || map.getZoom()<14.8 || transit?.following()) return;
     } catch {
       if (ticket!==revision) return;
@@ -456,7 +431,10 @@ function addBuildings() {
   }
 
   refreshBuildings = viewportBuildings;
-  refreshHeritageTags=()=>apply(active);
+  refreshHeritageTags=()=>{
+    apply(active);
+    if(!byId('heritage-area').value && current) viewportBuildings();
+  };
   map.on('moveend', viewportBuildings);
   document.querySelector('[data-layer="buildings"]').addEventListener('change', () => { viewMode(); viewportBuildings(); });
   viewportBuildings();
@@ -488,7 +466,10 @@ async function setPlanLayer(id) {
   if (id==='zoning') byId('zone-legend').hidden=!visible;
   layerVisible(id + '-fill', visible);
   layerVisible(id + '-edge', visible);
-  if (!visible || planLoaded.has(id)) return;
+  if (!visible || planLoaded.has(id)) {
+    if (id==='zoning') capacity?.recolour();
+    return;
+  }
   const note = byId('planning-note');
   note.textContent = 'Loading ' + current.label.toLowerCase() + '…';
   try {
@@ -500,9 +481,10 @@ async function setPlanLayer(id) {
       data = await loadJSON(`${wcc}/2024DistrictPlan/2024DistrictPlan/MapServer/${current.code}/query?${params}`, { signal: AbortSignal.timeout(9000) });
     }
     if (!Array.isArray(data.features)) throw new Error('Layer unavailable');
-    inspect[id] = indexPolygons(data.features);
+    inspect[id] = indexPolygons(data.features,id==='zoning');
     map.getSource(id).setData(data);
     planLoaded.add(id);
+    if (id==='zoning') capacity?.recolour();
     note.textContent = '';
   } catch {
     document.querySelector(`[data-layer="${id}"]`).checked = false;
@@ -512,36 +494,9 @@ async function setPlanLayer(id) {
     note.textContent = current.label + ' is temporarily unavailable. The District Plan link above opens the source map.';
   }
 }
-function addEarthquakes() {
-  map.addSource('earthquakes', { type: 'geojson', data: empty() });
-  map.addLayer({ id: 'earthquakes', type: 'circle', source: 'earthquakes', layout: { visibility: 'none' },
-    paint: { 'circle-color': '#f89572', 'circle-radius': ['interpolate', ['linear'], ['get', 'magnitude'], 1, 4, 5, 12, 7, 19], 'circle-opacity': .73, 'circle-stroke-width': 1.4, 'circle-stroke-color': '#551f1c' } });
-  const toggle = document.querySelector('[data-layer="earthquakes"]');
-  let lastLoad = 0;
-  toggle.addEventListener('change', async () => {
-    layerVisible('earthquakes', toggle.checked);
-    if (!toggle.checked || Date.now() - lastLoad < 180_000) return;
-    try {
-      const data = await loadJSON('https://api.geonet.org.nz/quake?MMI=3', { signal: AbortSignal.timeout(9000) });
-      const cutoff = Date.now() - 7 * 86400_000;
-      data.features = data.features.filter((feature) => {
-        const [x, y] = feature.geometry.coordinates;
-        return Date.parse(feature.properties.time) >= cutoff && x > 173.7 && x < 176 && y > -42.25 && y < -40.2;
-      });
-      map.getSource('earthquakes').setData(data);
-      lastLoad = Date.now();
-      if (!data.features.length) byId('city-note').textContent = 'GeoNet shows no recent earthquakes in this area at the selected intensity threshold.';
-    } catch {
-      byId('city-note').textContent = 'The GeoNet feed is temporarily unavailable.';
-      toggle.checked = false;
-      layerVisible('earthquakes', false);
-    }
-  });
-}
-
 function featureClick(event) {
   clearPopup();
-  const ids = ['heritage-sites','capacity-outline','vehicle-hit', 'traffic-counts', 'earthquakes', 'buildings', 'footprints', ...Object.keys(planLayers).map((id) => id + '-fill')].filter((id) => map.getLayer(id));
+  const ids = ['heritage-sites','capacity-outline','vehicle-hit', 'traffic-counts', 'buildings', 'footprints', ...Object.keys(planLayers).map((id) => id + '-fill')].filter((id) => map.getLayer(id));
   const features = event.features ?? map.queryRenderedFeatures(event.point, { layers: ids });
   const vehicle = features.find((feature) => feature.layer.id === 'vehicle-hit');
   if (vehicle && transit) { transit.follow(vehicle.properties.tripKey); return; }
@@ -568,13 +523,6 @@ function featureClick(event) {
     popup(p.name, lines.join('\n'), event.lngLat);
     return;
   }
-  const quake=features.find(f=>f.layer.id==='earthquakes');
-  if (quake) {
-    const p=quake.properties;
-    const date = new Date(p.time).toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland', dateStyle: 'medium', timeStyle: 'short' });
-    popup(`Magnitude ${Number(p.magnitude).toFixed(1)}`, `${p.locality || 'Wellington region'} · ${date}`, event.lngLat);
-    return;
-  }
   const surface = map.fallback ? null : sceneExtras?.pick(event.point);
   const point = map.fallback ? event.lngLat : surface || event.lngLat.toArray();
   const lines = new Set();
@@ -584,7 +532,7 @@ function featureClick(event) {
   }
   const plan = lines.size>0;
   const roof=features.find(f=>['footprints','buildings'].includes(f.layer.id));
-  const building = (enabled('buildings') || plan) && activeBase!=='history' && ((!surface && roof?.properties) || inspect.buildings?.(point)[0]);
+  const building = (enabled('buildings') || plan) && ((!surface && roof?.properties) || inspect.buildings?.(point)[0]);
   if (building) {
     const method = { illustrative:'illustrative height', lidar:'2025 LiDAR estimate', council:'WCC estimate' }[building.method] || 'approximate';
     lines.add('Building · '+Number(building.height).toFixed(1)+' m · '+method);
@@ -594,22 +542,6 @@ function featureClick(event) {
   if (lines.size) popup(item?.title||(plan?'Mapped layers at this point':building?.name||'Building footprint'),
     [...(item?.lines||[]),...lines].join('\n'),event.lngLat,item?.links);
 }
-async function weather() {
-  try {
-    const params = new URLSearchParams({ latitude: '-41.289', longitude: '174.779', current: 'temperature_2m,wind_speed_10m,wind_direction_10m,weather_code', timezone: 'Pacific/Auckland' });
-    const { current } = await loadJSON('https://api.open-meteo.com/v1/forecast?' + params, { signal: AbortSignal.timeout(9000) });
-    const heading = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(current.wind_direction_10m / 45) % 8];
-    byId('weather-icon').textContent = current.weather_code === 0 ? '☀' : current.weather_code >= 51 ? '☂' : '☁';
-    byId('temperature').textContent = Math.round(current.temperature_2m) + '°C';
-    byId('wind').textContent = heading + ' ' + Math.round(current.wind_speed_10m) + ' km/h · Open-Meteo';
-    byId('wind').title = 'Current modelled conditions in central Wellington';
-  } catch {
-    byId('wind').textContent = 'Weather unavailable';
-  }
-}
-weather();
-setInterval(weather, 600_000);
-
 if (map) {
   if (!map.fallback) map.addControl(new window.maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
   map.on('load', () => {
@@ -623,26 +555,23 @@ if (map) {
       input.checked = false;
       input.closest('label').title = 'Terrain requires WebGL';
       document.querySelector('[data-layer="buildings"]').previousElementSibling.lastChild.textContent = ' Buildings';
-      document.querySelector('[data-layer="trees"]').previousElementSibling.lastChild.textContent = ' Tree canopy';
     }
     viewMode();
     addBuildings();
     addPlanning();
-    addEarthquakes();
-    transit = setupTransit(map, loadJSON, (minute) => {
-      const wasNight = simulatedMinute < 370 || simulatedMinute > 1160;
-      const night = minute < 370 || minute > 1160;
-      simulatedMinute = minute;
-      if (wasNight !== night) lighting();
+    transit = setupTransit(map, loadJSON);
+    sceneExtras = setupSceneExtras(map, { loadJSON, is3D: () => threeD, transport: transit, applyTerrain: terrain });
+    heritage=initHeritage(map,loadJSON,refreshHeritageTags,place=>{
+      transit.stopFollow();
+      flyTo(place);
+      if (matchMedia('(max-width: 700px)').matches) panelOpen(false);
     });
-    sceneExtras = setupSceneExtras(map, { loadJSON, is3D: () => threeD, flyTo, transport: transit, popup, applyTerrain: terrain });
-    heritage=initHeritage(map,loadJSON,refreshHeritageTags);
     byId('heritage-view').onclick=()=>{
       showTab('city');
       byId('building-style').value='heritage';
       byId('building-style').dispatchEvent(new Event('change'));
     };
-    capacity=setupCapacity(map,{flyTo,popup,clearPopup,is3D:()=>threeD,historic:()=>activeBase==='history',stop:()=>transit.stopFollow()});
+    capacity=setupCapacity(map,{flyTo,popup,clearPopup,is3D:()=>threeD,getZones:()=>enabled('zoning') && inspect.zoning,stop:()=>transit.stopFollow()});
     map.on('click', featureClick);
     byId('map-panel').addEventListener('change', clearPopup);
     byId('plan-view').addEventListener('click',()=>{
@@ -655,7 +584,6 @@ if (map) {
       if (matchMedia('(max-width: 700px)').matches) panelOpen(false);
     });
     document.querySelector('[data-layer="terrain"]').addEventListener('change', viewMode);
-    document.querySelector('[data-layer="lighting"]').addEventListener('change', lighting);
   });
   map.on('error', () => {
     if (!mapStatus.hidden) mapStatus.textContent = 'A map source is taking longer than expected to load…';

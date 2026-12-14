@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
+import {areaMembers} from '../dist/heritage.js';
 import {positionOnTrip} from '../dist/transit.js';
 import {indexPolygons, zoneColour} from '../dist/spatial.js';
 import {tileMatrix,pickSurface} from '../dist/textured-buildings.js';
@@ -30,6 +31,23 @@ for (const [key,w,s,e,n] of json('buildings.json')) {
     assert.ok(w<=x && x<=e && y>=s && y<=n);
   }
 }
+const heritage=json('heritage-index.json');
+const boundaries=json('heritage-areas.geojson').features;
+const areas=areaMembers(heritage);
+assert.deepEqual(new Set(boundaries.map(f=>f.properties.DPRef)),new Set(areas.keys()));
+for(const members of areas.values())for(const id of members)assert.ok(ids.has(Number(id))||ids.has(id));
+for(const [id,roof] of Object.entries(heritage.roofs)){
+  for(const ref of roof.areas)assert.ok(areas.get(ref).has(id));
+  for(const i of roof.records){
+    const record=heritage.records[i];
+    if(record.kind!=='listed')assert.ok(areas.get(record.ref).has(id));
+  }
+}
+const areaAt=indexPolygons(boundaries);
+for(const f of json('heritage-coastal.geojson').features){
+  const ring=f.geometry.coordinates[0];
+  assert.ok(areaAt(ring[0]).some(p=>p.DPRef===f.properties.area));
+}
 const tiles=json('textured-buildings.json');
 let vertices=0;
 for (const tile of tiles) {
@@ -42,6 +60,11 @@ for (const tile of tiles) {
 }
 const point=[174.7756,-41.2854];
 const zoning=indexPolygons(json('zoning.geojson').features);
+const grid=indexPolygons(json('zoning.geojson').features,true);
+for(const xy of [point,[174.773,-41.337],[174.839,-41.169],[174.737,-41.284]]){
+  assert.ok(grid(xy).length);
+  assert.deepEqual(grid(xy),zoning(xy));
+}
 const height=indexPolygons(json('height.geojson').features);
 assert.ok(zoning(point).some(p=>p.DPZoneCode==='CCZ'));
 assert.ok(height(point).some(p=>p.HeightControl_Metres>0));

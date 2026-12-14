@@ -197,7 +197,7 @@ function renderer(map, report) {
   };
   function setTiles(tiles) {
     active = !!tiles.length;
-    if (active && !map.getLayer(layer.id)) map.addLayer(layer,'earthquakes');
+    if (active && !map.getLayer(layer.id)) map.addLayer(layer,map.getLayer('capacity-mesh')?'capacity-mesh':'vehicle-hit');
     wanted = new Map();
     errors.clear();
     let pixels = 0;
@@ -224,7 +224,7 @@ function renderer(map, report) {
 
 export function setupTexturedBuildings(map,{loadJSON,is3D}) {
   const note = byId('texture-note'), credit = byId('texture-credit');
-  let historic = false, manifest, revision = 0, gpu;
+  let manifest, revision = 0, gpu;
   function message(text,visible=false) {
     note.textContent = text;
     credit.hidden = !visible;
@@ -242,7 +242,7 @@ export function setupTexturedBuildings(map,{loadJSON,is3D}) {
   }
   async function update() {
     const token = ++revision;
-    if (historic || byId('graphics-quality').value!=='high' || !checked('buildings')) return off('');
+    if (byId('heritage-area').value || byId('graphics-quality').value!=='high' || !checked('buildings')) return off('');
     if (byId('building-style').value!=='neutral') return off('Choose City model to see photographs.');
     if (!map.fallback && (!is3D() || !checked('terrain'))) return off('Enable 3D and terrain for the 2022 models.');
     if (map.getZoom() < (map.fallback?15:14.1)) return off('Zoom in for the 2022 models.');
@@ -281,5 +281,5 @@ export function setupTexturedBuildings(map,{loadJSON,is3D}) {
     gpu = undefined;
     update();
   });
-  return {update,pick:point=>gpu?.pick(point),setHistoric(value){historic=value;update();}};
+  return {update,pick:point=>gpu?.pick(point)};
 }

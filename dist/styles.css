@@ -49,12 +49,11 @@ h1 { font: 700 1.13rem "Space Grotesk", system-ui, sans-serif; letter-spacing: -
 .tabs button { flex: 1; border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 9px 3px 8px; color: var(--quiet); font-weight: 650; }
 .tabs button[aria-pressed=true] { color: var(--accent); border-bottom-color: var(--accent); }
 .tab-body h2 { font-size: .72rem; text-transform:uppercase;letter-spacing:.095em; margin: 16px 0 7px; color: #d1e0e0; }
-.segmented {display:grid; grid-template-columns:repeat(3,1fr);gap:8px}
+.segmented {display:grid; grid-template-columns:1fr 1fr;gap:8px}
 .segmented button {border:1px solid var(--border); background:#1b3440; color:#d8e5e9; border-radius:8px; padding:3px 3px 5px; font-size:.8rem;font-weight:600}
 .segmented button::before {content:""; display:block;border-radius:5px; height:33px; margin-bottom:4px;background:#bfd6d7 center/cover}
 #basemap [data-base=street]::before {background-image:url(https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/15/20517/32292)}
 #basemap [data-base=aerial]::before {background-image:url(https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/15/20517/32292)}
-#basemap [data-base=history]::before {background-image:url(./data/history-preview.webp)}
 .segmented button:hover,.segmented button[aria-pressed=true] {color:var(--accent);border-color:var(--accent);background:#1d4149}
 .layer-row { display: flex; align-items: center; justify-content: space-between; min-height: 35px; gap: 8px; cursor: pointer; border-bottom: 1px solid #27414e; }
 .layer-row span { display: flex; align-items: center; gap: 8px; font-size: .89rem; }
@@ -69,11 +68,6 @@ select { border-radius: 7px; border: 1px solid var(--border); background: #20384
 .note { color: var(--quiet); margin-top: 10px; font-size: .79rem; line-height: 1.45; }
 .height-legend { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: .75rem; color: var(--quiet); }
 .height-legend i { flex: 1; height: 6px; background: linear-gradient(90deg,#ebd6aa,#e8a879,#d66c62,#7f4267); border-radius: 6px; }
-.conditions { white-space:nowrap; display: flex; align-items: center; gap: 10px; padding: 10px 13px; border-radius: 11px; }
-.conditions > span { font-size: 1.45rem; line-height: 1; color: var(--accent); }
-.conditions strong, .conditions small { display: block; }
-.conditions strong { font-weight: 700; }
-.conditions small { color: var(--quiet); font-size: .76rem; }
 .map-actions { display: flex; flex-direction: column; gap: 6px; position: fixed; right: 20px; z-index: 9; bottom: 146px; }
 .map-actions button { width: 42px; height: 38px; background: var(--panel); padding: 0; font-size: 1rem; }
 .player { bottom: 25px; left: max(50%, min(50% + 150px,710px)); transform: translateX(-50%); width:min(730px,calc(100% - 385px)); padding: 13px 15px 8px; }
@@ -114,8 +108,6 @@ dialog dd { margin: 3px 0 0; color: #cadbdd; line-height: 1.45; }
   #panel-body { padding: 4px 11px 11px; }
   .panel-head { padding: 8px 10px 6px; }
   .panel-head h1 { font-size: 1rem; }
-  .conditions { right: 9px; top: 72px; padding: 8px; gap: 5px; }
-  .conditions small { display: none; }
   .map-actions { right: 10px; bottom: 123px; }
   .maplibregl-ctrl-top-right { top: 116px; right: 0; }
   .player { padding: 9px 9px 6px; bottom: 21px; width: calc(100% - 18px); }
@@ -132,8 +124,7 @@ dialog dd { margin: 3px 0 0; color: #cadbdd; line-height: 1.45; }
 @media(max-width: 700px) { .leaflet-top.leaflet-right { top: 116px; right: 0; } }
 
 #basemap button { flex: 1; width: auto; }
-#history-controls { padding-bottom: 5px; }
-#history-opacity, #capacity-opacity { display: block; width: 100%; margin: 6px 0; accent-color: var(--accent); }
+#capacity-opacity { display: block; width: 100%; margin: 6px 0; accent-color: var(--accent); }
 .opacity-label { display: flex; justify-content: space-between; }
 .opacity-label output { font-variant-numeric: tabular-nums; color: var(--ink); }
 .note:empty { display: none; }
@@ -147,14 +138,6 @@ dialog dd { margin: 3px 0 0; color: #cadbdd; line-height: 1.45; }
 .harbour-animation { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 290; pointer-events: none; }
 .maplibregl-popup-content small, .leaflet-popup-content small { white-space: pre-line; }
 
-#texture-focus {
-  margin-top:14px; width:100%; min-height:67px;
-  text-align:left; border:1px solid #4b7177;
-  background:linear-gradient(90deg,#20464b 0%,#20464bf2 44%,#20384728 95%),url(./data/central-preview.webp) center right/76% auto no-repeat;
-}
-#texture-focus small {display:block;color:#a8efdc;font-size:.68rem;letter-spacing:.12em;margin-bottom:4px}
-#texture-focus strong {text-shadow:0 1px 3px #11252f;font-size:.91rem}
-#texture-focus:hover {border-color:var(--accent)}
 .selects {display:grid;grid-template-columns:1fr 1fr; gap:8px}
 .selects select {font-size:.86rem;padding:7px 5px}
 #zone-legend {display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:10px 0;font-size:.75rem;color:#c6dcde}
@@ -177,7 +160,7 @@ dialog dd { margin: 3px 0 0; color: #cadbdd; line-height: 1.45; }
 .leaflet-container .leaflet-control-attribution {max-width:min(53vw,650px);font-size:10px}
 .leaflet-models-pane img {filter:drop-shadow(3px 4px 3px #192d3f55)}
 .top-actions button::first-letter {text-transform:uppercase}
-@media(max-width:1050px) { .conditions {display:none} .top {gap:15px} }
+@media(max-width:1050px) { .top {gap:15px} }
 @media(max-width:895px) {
   .panel {max-height:calc(100dvh - 236px)}
   .player {width:calc(100% - 36px);left:50%}
@@ -240,3 +223,8 @@ dialog dd { margin: 3px 0 0; color: #cadbdd; line-height: 1.45; }
 .capacity .layer-row {margin:0}
 .capacity .button {padding:7px 9px}
 #capacity-example {color:var(--accent)}
+
+.layer-row .mode-icon {width:24px;height:24px;background:center / contain no-repeat}
+.capacity .layer-row span {font-size:.84rem;font-weight:600;line-height:1.3}
+.area-filter {text-overflow:ellipsis;max-width:100%}
+.area-summary:empty {display:none}
