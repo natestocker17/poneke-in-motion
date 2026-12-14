@@ -57,10 +57,11 @@ context. Direct Wellington City Heritage links are curated in
 
 ### Built-in citywide development potential
 
-Open **Planning → CityEngine models**. The comprehensive redevelopment
-scenario opens on a 250 m grid. Select a cell or use **Explore a block** to
-inspect individual sites. **Citywide view** returns to the grid. Switch off
-the layer to restore the previous building visibility.
+Open **Planning → CityEngine models** to compare the comprehensive
+redevelopment scenario with existing buildings in Island Bay. **Citywide
+view** opens a 250 m grid. Select a cell to inspect its buildings or use
+**Explore a block** to return to Island Bay. The existing buildings layer
+remains independently controlled in the City tab.
 
 The supplied CapacityModelsAll export contains 56,771 unique HBA site IDs
 with DevType `Comp Redev`. 54,883 have modelled building geometry. The other
