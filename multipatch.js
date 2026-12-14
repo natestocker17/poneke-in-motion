@@ -103,6 +103,10 @@ export function parseRecord(view,start,offset,row,properties){
     valid(type>=0 && type<=5 && b-a>=3 && b<=n);
     patches.push({type,pts:points.slice(a,b)});
   }
+  return makeModel(points,patches,row,properties);
+}
+
+export function makeModel(points,patches,row,properties={}){
   const ring=hull(points);
   const center=toDegrees(points[0].slice(0,2));
   valid(center[0]>=174.58 && center[0]<=175.13 && center[1]>=-41.43 && center[1]<=-41.10,'The model is outside the Wellington map.');

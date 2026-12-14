@@ -57,160 +57,163 @@ function meshLayer(models,visible){
 }
 const fmt=value=>value.toLocaleString('en-NZ',{maximumFractionDigits:2});
 export function setupCapacity(map,{flyTo,popup,clearPopup,is3D,historic,stop}){
-  let dataset,worker,restore=false,view=null,revision=0,request='',generation=0;
-  const input=el('capacity-file'),show=el('capacity-show'),note=el('capacity-note'),field=el('capacity-field');
-  const key=el('capacity-key'),cancel=el('capacity-cancel');
+  let dataset,worker,restore=false,view=null,revision=0,request='',generation=0,loading=false;
+  const show=el('capacity-show'),note=el('capacity-note'),scenario=el('capacity-scenario');
+  const key=el('capacity-key'),controls=el('capacity-controls');
   const buildings=document.querySelector('[data-layer="buildings"]');
   const initial=note.textContent;
   const cityBounds=map.getMaxBounds(),minZoom=map.getMinZoom();
   const active=()=>dataset&&show.checked&&!historic();
   const source=()=>map.getSource('capacity-data');
   const collection=features=>({type:'FeatureCollection',features});
+  const level=()=>map.getZoom()-(map.fallback?1:0);
   map.addSource('capacity-data',{type:'geojson',data:collection([]),tolerance:0});
   map.addLayer({id:'capacity-outline',source:'capacity-data',type:'fill',layout:{visibility:'none'},
-    paint:{'fill-color':['get','color'],'fill-opacity':.7,'fill-outline-color':'#003f99'}},'vehicle-hit');
+    paint:{'fill-color':['get','color'],'fill-opacity':.76,'fill-outline-color':'#28568c'}},'vehicle-hit');
+
   function position(){
     if(!view?.models||map.fallback)return;
-    const relative=el('z-mode').value==='ground';
-    for(const m of view.models)m.ground=relative?(map.queryTerrainElevation(m.center)||0):0;
+    const terrain=!!map.getTerrain?.();
+    // Source base elevations diverge from the map DEM in the hills.
+    // Translate each site rigidly, preserving relative storey heights.
+    for(const m of view.models){
+      const base=terrain?map.queryTerrainElevation(m.anchor):0;
+      m.ground=(Number.isFinite(base)?base:0)-m.low;
+    }
     map.triggerRepaint();
   }
-  const cellValue=c=>field.value?c.totals[field.value]?.sum:c.count;
+  function status(){
+    if(!dataset)return;
+    const models=view?.models;
+    if(!map.fallback)map.setPaintProperty('capacity-outline','fill-opacity',models&&is3D()?0:.76);
+    const prefix=fmt(dataset.count)+' modelled sites · ';
+    let msg='Select a 250 m cell to explore its buildings.';
+    if(!active())msg=historic()?'Hidden during history.':'Layer hidden.';
+    else if(loading)msg='Loading nearby sites…';
+    else if(view?.error)msg=view.error;
+    else if(view?.dense)msg='Zoom closer to see individual models.';
+    else if(models)msg=models.length?fmt(models.length)+' nearby. '+(is3D()?'Select a blue building at its base.':'Select a blue outline for details.'):'No models in this view.';
+    note.textContent=prefix+msg;
+  }
   function draw(){
     generation++;
-    const models=view?.models;
-    const features=models||dataset.cells;
-    let low=Infinity,high=-Infinity;
-    if(!models){
-      for(const c of features){
-        const v=cellValue(c);
-        if(v==null)continue;
-        low=Math.min(low,v);high=Math.max(high,v);
-      }
-      key.querySelector('span').textContent=fmt(low)+' to '+fmt(high)+' '+(field.value||'records')+' per cell · grey if missing';
-    }
+    const models=view?.models,features=models||dataset.cells;
+    const high=Math.max(...dataset.cells.map(c=>c.count));
+    key.querySelector('span').textContent='1 to '+fmt(high)+' modelled sites per 250 m cell';
     key.hidden=!!models;
     source().setData(collection(features.map((f,id)=>{
       let color='#1681ee';
       if(!models){
-        const value=cellValue(f),t=high===low ? .5 : (value-low)/(high-low);
+        const t=(f.count-1)/Math.max(1,high-1);
         const a=t<.5?[168,237,241]:[49,152,223],b=t<.5?[49,152,223]:[21,50,139];
-        color=value==null?'#919ba4':'rgb('+a.map((x,i)=>Math.round(x+(b[i]-x)*(t<.5?2*t:2*t-1))).join(',')+')';
+        color='rgb('+a.map((x,i)=>Math.round(x+(b[i]-x)*(t<.5?2*t:2*t-1))).join(',')+')';
       }
       return {type:'Feature',properties:{id,generation,color},geometry:{type:'Polygon',coordinates:[f.ring]}};
     })));
     if(map.getLayer('capacity-mesh'))map.removeLayer('capacity-mesh');
     if(!map.fallback&&models?.length)map.addLayer(meshLayer(models,()=>active()&&is3D()),'earthquakes');
-    status();
-    position();
+    status();position();
   }
-  function status(){
-    if(!dataset)return;
-    const models=view?.models;
-    if(!map.fallback)map.setPaintProperty('capacity-outline','fill-opacity',models&&is3D()?0:.7);
-    let message=fmt(dataset.count)+' records · '+fmt(dataset.parts)+' file'+(dataset.parts===1?'':'s')+'. ';
-    if(!active())message+=historic()?'Hidden during history.':'Hidden.';
-    else if(view?.error)message+=view.error;
-    else if(models)message+=fmt(models.length)+' loaded here. '+(is3D()?'Select blue models at ground level.':'Blue outlines are approximate.')+
-      (view.skipped?' '+view.skipped+' with no renderable faces.':'');
-    else message+=view?.dense?'Dense area. Zoom closer for individual models.':'250 m cells. Select a cell or zoom in for individual models.';
-    if(dataset.skipped)message+=' '+fmt(dataset.skipped)+' null or deleted records excluded.';
-    if(dataset.missing)message+=' Missing DBF for '+dataset.missing+' file(s).';
-    note.textContent=message;
-  }
-  const level=()=>map.getZoom()-(map.fallback?1:0);
   function refresh(){
     if(!active())return;
     const b=map.getBounds();
     const bounds=level()>=15?[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]:null;
     const next=JSON.stringify(bounds);
     if(request===next)return;
-    request=next;
+    request=next;loading=!!bounds;
     worker.postMessage({id:++revision,bounds});
-    if(!bounds){
-      if(view){view=null;draw();}
-    }else note.textContent='Loading nearby models…';
+    if(!bounds&&view){view=null;draw();}
+    else status();
   }
   function update(){
     map.setLayoutProperty('capacity-outline','visibility',active()?'visible':'none');
     if(!dataset)return;
     status();position();refresh();
   }
-  function toggle(){
-    clearPopup();
-    if(show.checked&&buildings.checked){restore=true;buildings.click();}
-    else if(!show.checked&&restore){restore=false;if(!buildings.checked)buildings.click();}
-    update();
-  }
   function zoom(){
     stop();
     if(historic())document.querySelector('[data-base="street"]').click();
-    if(!show.checked){show.checked=true;toggle();}
     const [w,s,e,n]=dataset.bounds;
-    const width=Math.max(290,innerWidth-430),height=Math.max(240,innerHeight-250);
+    const width=Math.max(290,innerWidth-430),height=Math.max(240,innerHeight-260);
     const scale=Math.min(width*360/(512*(e-w)),height*270/(512*(n-s)));
-    const zoom=Math.min(17.2,Math.max(8.8,Math.log2(scale)));
-    // Centre the full extent in the space to the right of the controls.
-    const shift=zoom<15&&innerWidth>700?135*360/(512*2**zoom):0;
-    flyTo({center:[(w+e)/2-shift,(s+n)/2],zoom,pitch:zoom>=15?45:0,bearing:zoom>=15?-20:0});
+    const zoom=Math.min(14,Math.max(8.8,Math.log2(scale)));
+    const shift=innerWidth>700?135*360/(512*2**zoom):0;
+    flyTo({center:[(w+e)/2-shift,(s+n)/2],zoom,pitch:0,bearing:0});
   }
-  function clear(keep=false){
+  function close(){
     worker?.terminate();
     const reset=!!dataset;
-    worker=null;dataset=null;view=null;request='';revision++;
+    worker=null;dataset=null;view=null;request='';revision++;loading=false;
     if(reset){
       map.setMinZoom(minZoom);
       map.setMaxBounds(cityBounds);
     }
-    show.checked=false;toggle();
     if(map.getLayer('capacity-mesh'))map.removeLayer('capacity-mesh');
     source().setData(collection([]));
-    if(keep!==true)input.value='';
-    field.replaceChildren();
-    cancel.hidden=el('capacity-controls').hidden=true;note.textContent=initial;
+    controls.hidden=true;note.textContent=initial;
+    if(restore){restore=false;if(!buildings.checked)buildings.click();}
+    update();
   }
-  function sum(){
-    const total=dataset.totals[field.value];
-    el('capacity-sum').textContent=total?'Full scenario · '+fmt(total.sum)+' '+field.value+' across '+fmt(total.count)+' of '+fmt(dataset.count)+' records. Repeated values count each time.':'Full scenario · '+fmt(dataset.count)+' multipatches';
-    if(!view?.models)draw();
+  function fail(){
+    show.checked=false;
+    close();
+    note.textContent='Unable to load this scenario. Switch it on to retry.';
   }
-  input.onchange=()=>{
-    if(!input.files.length)return;
-    const files=Array.from(input.files);
-    clear(true);
-    note.textContent='Indexing local multipatches…';
-    cancel.hidden=false;
-    worker=new Worker(new URL('./capacity-worker.js',import.meta.url),{type:'module'});
-    worker.onerror=()=>{clear();note.textContent='Import failed. Check file access and format.';};
-    worker.onmessage=({data})=>{
-      if(data.id!=null&&data.id!==revision)return;
-      if(data.progress){
-        const {part,parts,count}=data.progress;
-        note.textContent='Indexing file '+part+' of '+parts+' · '+fmt(count)+' records';
-      }else if(data.summary){
-        map.setMaxBounds([[172,-42.3],[177,-40.2]]);
-        map.setMinZoom(map.fallback?9.8:8.8);
-        dataset=data.summary;
-        field.add(new Option('Multipatch count',''));
-        for(const k of Object.keys(dataset.totals))field.add(new Option(k,k));
-        cancel.hidden=true;el('capacity-controls').hidden=false;
-        sum();zoom();
-      }else if(data.error&&!dataset){
-        clear();note.textContent=data.error;
-      }else{
-        view=data.view||{error:data.error};
-        draw();
+  const catalog=new URL('./data/capacity/scenarios.json',import.meta.url);
+  async function open(){
+    const ticket=++revision;
+    note.textContent='Loading citywide scenario…';
+    try{
+      if(!scenario.options.length){
+        const entries=await (await fetch(catalog)).json();
+        if(ticket!==revision)return;
+        if(!entries.length)throw Error('Missing scenario');
+        for(const entry of entries)scenario.add(new Option(entry.name,entry.overview));
+        scenario.hidden=entries.length===1;
+        el('capacity-name').hidden=!scenario.hidden;
+        el('capacity-name').textContent=entries[0].name;
       }
-    };
-    worker.postMessage({files});
-  };
+      const current=new Worker(new URL('./capacity-worker.js',import.meta.url),{type:'module'});
+      worker=current;
+      current.onerror=()=>{if(worker===current)fail();};
+      current.onmessage=({data})=>{
+        if(worker!==current||(data.id!=null&&data.id!==revision))return;
+        if(data.summary){
+          map.setMaxBounds([[172,-42.3],[177,-40.2]]);
+          map.setMinZoom(map.fallback?9.8:8.8);
+          if(buildings.checked){restore=true;buildings.click();}
+          dataset=data.summary;
+          controls.hidden=false;
+          draw();
+          map.setLayoutProperty('capacity-outline','visibility','visible');
+          zoom();
+        }else if(data.error&&!dataset)fail();
+        else{
+          loading=false;
+          if(data.error)request='';
+          view=data.view||{error:data.error};
+          draw();
+        }
+      };
+      current.postMessage({url:new URL(scenario.value,catalog).href});
+    }catch{if(ticket===revision)fail();}
+  }
+  show.onchange=()=>{clearPopup();if(show.checked)open();else close();};
+  scenario.onchange=()=>{clearPopup();close();if(show.checked)open();};
   el('capacity-zoom').onclick=zoom;
-  cancel.onclick=el('capacity-clear').onclick=clear;
-  field.onchange=sum;show.onchange=toggle;
-  el('z-mode').onchange=position;
+  el('capacity-example').onclick=()=>{
+    stop();
+    if(historic())document.querySelector('[data-base="street"]').click();
+    flyTo({center:[174.773,-41.337],zoom:16.6,pitch:52,bearing:-23});
+  };
   map.on('moveend',refresh);
   map.on('resize',refresh);
-  map.on('sourcedata',e=>{if(active()&&e.isSourceLoaded&&['elevation','texture-elevation'].includes(e.sourceId))position();});
+  let updateGround;
+  map.on('sourcedata',e=>{
+    if(!active()||!view?.models||!is3D()||!['elevation','texture-elevation'].includes(e.sourceId))return;
+    clearTimeout(updateGround);
+    updateGround=setTimeout(position,140);
+  });
   return {update,inspect(event,features){
     if(!active())return false;
     const hit=features.find(f=>f.layer.id==='capacity-outline'&&+f.properties.generation===generation);
@@ -219,20 +222,17 @@ export function setupCapacity(map,{flyTo,popup,clearPopup,is3D,historic,stop}){
     if(!view?.models){
       const cell=dataset.cells[id];
       if(!cell)return false;
-      const v=cellValue(cell);
-      const lines=[fmt(cell.count)+' multipatches in this 250 m cell'];
-      if(field.value)lines.push(field.value+' · '+(v==null?'No data':fmt(v)));
       stop();
       const center=view?.dense?(event.lngLat.toArray?.()||event.lngLat):cell.center;
       flyTo({center,zoom:Math.min(map.fallback?18:19,Math.max(16.5,level()+1)),pitch:40});
-      popup('Development potential',lines.join('\n'),center);
+      popup('Development potential',fmt(cell.count)+' modelled site'+(cell.count===1?'':'s')+' in this 250 m cell',center);
       return true;
     }
     const m=view.models[id];
     if(!m)return false;
-    const lines=[m.file,'Vertical span · '+(m.high-m.low).toFixed(1)+' m','Source Z · '+m.low.toFixed(1)+' to '+m.high.toFixed(1)+' m',
-      ...Object.entries(m.properties).map(([k,v])=>k+' · '+v)];
-    popup('Capacity model · '+m.row,lines.join('\n'),event.lngLat);
+    popup(scenario.selectedOptions[0].textContent,['Modelled site · '+fmt(m.row),
+      'Vertical span · '+(m.high-m.low).toFixed(1)+' m',
+      'Illustrative building form. No approval or construction is implied.'].join('\n'),event.lngLat);
     return true;
   }};
 }
