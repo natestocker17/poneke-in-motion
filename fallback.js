@@ -1,7 +1,7 @@
 // Keep the data tools available on browsers without a working WebGL context.
 import { zoneColour } from './spatial.js';
 import { legend } from './heritage.js';
-import { modeColours } from './transit.js';
+import { modeColours, vehicleIcon } from './transit.js';
 import { trafficRadius } from './scene-extras.js';
 
 export function createFallback(overview, bounds) {
@@ -20,8 +20,6 @@ export function createFallback(overview, bounds) {
   base.attributionControl.setPrefix(false);
   const harbourPane = base.createPane('harbour');
   harbourPane.style.zIndex = 290;
-  base.createPane('historical');
-  base.getPane('historical').style.zIndex = 250;
   base.createPane('planning');
   base.getPane('planning').style.zIndex = 380;
   base.createPane('footprints');
@@ -101,7 +99,9 @@ export function createFallback(overview, bounds) {
         keep.add(key);
         const existing=layer.points.get(key);
         if (existing) {existing.setLatLng(pos);continue;}
-        const marker=L.circleMarker(pos,{pane:'vehicles',radius:5.5,color:'#fff',weight:1.5,fillColor:featureColor(layer,feature),fillOpacity:1,bubblingMouseEvents:false});
+        const icon=L.icon({iconUrl:vehicleIcon(feature.properties.mode).url,iconSize:[25,25],iconAnchor:[12.5,12.5]});
+        const marker=L.marker(pos,{pane:'vehicles',icon,alt:feature.properties.mode+' '+feature.properties.code,
+          keyboard:false,bubblingMouseEvents:false});
         marker.on('click',e=>emit('click',{lngLat:[e.latlng.lng,e.latlng.lat],features:[{...feature,layer:{id:config.id}}]}));
         layer.points.set(key,marker);
         layer.instance.addLayer(marker);
@@ -118,22 +118,21 @@ export function createFallback(overview, bounds) {
     }
     if (!visible || config.type === 'fill-extrusion' || config.type === 'symbol') return;
     const pane = (['vehicle-hit','traffic-counts','capacity-outline','heritage-sites'].includes(config.id)) ? 'vehicles'
-      : (config.id === 'footprints' || config.id === 'earthquakes' ? 'footprints' : 'planning');
+      : (config.id === 'footprints' ? 'footprints' : 'planning');
     const collection = data.get(config.source)?.value;
     if (!collection?.features?.length) return;
     layer.instance = L.geoJSON(collection, {
       bubblingMouseEvents:false,
       pane,
-      interactive: !config.id.endsWith('-edge') && config.id !== 'metlink-routes' && config.id !== 'tree-canopy',
+      interactive: !config.id.endsWith('-edge') && config.id !== 'metlink-routes',
       style(feature) {
         const color = featureColor(layer, feature);
         if (config.type === 'line') return { color, weight: config.id === 'metlink-routes' ? 2 : config.paint['line-width'], dashArray: config.id==='height-edge' ? '6 3' : undefined, opacity: .75, fill: false };
         return { fillColor: color, fillOpacity: layer.color?.[0]==='match' && config.id==='footprints' ? .88 : config.paint?.['fill-opacity'] ?? .4, stroke: false };
       },
       pointToLayer(feature, latlng) {
-        const quake = config.id === 'earthquakes';
         const traffic = config.id === 'traffic-counts';
-        const radius = traffic ? trafficRadius(feature.properties.daily) : (quake ? Math.min(14, 3 + feature.properties.magnitude) : 6);
+        const radius = traffic ? trafficRadius(feature.properties.daily) : 6;
         return L.circleMarker(latlng, { pane, radius, bubblingMouseEvents:false, color: traffic ? '#fff7ec' : '#25414d', fillColor: featureColor(layer, feature), weight: 1.4, fillOpacity: traffic ? .73 : .93 });
       },
       onEachFeature(feature, path) {
@@ -179,11 +178,6 @@ export function createFallback(overview, bounds) {
       } else if (property === 'fill-opacity' && id === 'capacity-outline') {
         layer.config.paint[property]=value;
         layer.instance?.setStyle({fillOpacity:value});
-      } else if (property === 'raster-opacity') {
-        layer.instance.setOpacity(value);
-      } else if (property === 'raster-brightness-max') {
-        const tiles = layer.instance?.getContainer();
-        if (tiles) tiles.style.filter = value < 1 ? `brightness(${value + .15})` : '';
       }
     },
     async showOblique(loadJSON) {
@@ -198,11 +192,6 @@ export function createFallback(overview, bounds) {
       if (obliqueVisible && !base.hasLayer(oblique)) oblique.addTo(base);
     },
     clearOblique() { obliqueVisible=false; oblique?.remove(); },
-    addHistoricalImage(id, url, coordinates, attribution) {
-      const bounds = [ll(coordinates[3]), ll(coordinates[1])];
-      const instance = L.imageOverlay(url, bounds, { pane: 'historical', attribution, interactive: false });
-      layers.set(id, { config: { id, type: 'raster' }, instance, visible: false });
-    },
     setHarbourWater(data) {
       harbourData = data;
       harbourPath = undefined;
@@ -248,7 +237,6 @@ export function createFallback(overview, bounds) {
       waterContext.fillRect(0, 0, size.x, size.y);
       waterContext.restore();
     },
-    setLight() {},
     setTerrain() {},
     addControl() {},
     addSource(id, config) {

@@ -7,6 +7,55 @@ const formatDay = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'num
 const wellingtonDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland', year: 'numeric', month: '2-digit', day: '2-digit' });
 const wellingtonTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Pacific/Auckland', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
+
+// The same high-resolution artwork is used in MapLibre, Leaflet and the key.
+const icons = new Map();
+export function vehicleIcon(mode) {
+  if (icons.has(mode)) return icons.get(mode);
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=96;
+  const c=canvas.getContext('2d');
+  c.scale(3,3);
+  const bg=modeColours[mode], ink=mode==='bus'?'#fff':'#102634';
+  const fill=(d,color=ink)=>{c.fillStyle=color;c.fill(new Path2D(d));};
+  const stroke=(d,width=2,color=ink)=>{c.strokeStyle=color;c.lineWidth=width;c.stroke(new Path2D(d));};
+  const rect=(x,y,w,h,r,color=ink)=>{
+    c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=color;c.fill();
+  };
+  c.lineCap=c.lineJoin='round';
+  rect(0,0,32,32,9,'#102634');
+  rect(1,1,30,30,8,'white');
+  rect(2.5,2.5,27,27,6.5,bg);
+  if (mode==='ferry') {
+    rect(14,5,4,5,1);
+    fill('M8 15L9 9H23L24 15L21 14V11H11V14Z');
+    fill('M5 17L16 14L27 17L23 23H9Z');
+    stroke('M16 17V21',1.6,bg);
+    stroke('M6 25Q8.5 27 11 25Q13.5 23 16 25Q18.5 27 21 25Q23.5 23 26 25');
+  } else if (mode==='cable') {
+    // Wellington's funicular has stepped windows and runs on inclined rails.
+    stroke('M6 27L27 19',2.2);
+    fill('M5 14L26 6V16L5 24Z');
+    for (let i=0;i<3;i++) rect(7+6.5*i,15-i*2.5,4.1,4.8,.6,bg);
+    stroke('M6 11L25 4',1.8);
+  } else if (mode==='train') {
+    stroke('M10 21L6 27M22 21L26 27M10 25H22',2);
+    rect(7,5,18,17,5);
+    rect(9,8,14,7,2,bg);
+    rect(10,17,3,3,1.5,bg);rect(19,17,3,3,1.5,bg);
+  } else {
+    rect(7,5,18,19,3);
+    rect(9,24,3.5,3,1);rect(19.5,24,3.5,3,1);
+    rect(12,6.5,8,1.6,.8,bg);
+    rect(9,10,14,7,1,bg);
+    rect(9,19,3,2.5,1,bg);rect(20,19,3,2.5,1,bg);
+    stroke('M5 11V14M27 11V14',1.8);
+  }
+  const icon={pixels:c.getImageData(0,0,96,96),url:canvas.toDataURL()};
+  icons.set(mode,icon);
+  return icon;
+}
+
 const lengths = new WeakMap();
 function along(shape) {
   if (!lengths.has(shape)) {
@@ -52,7 +101,7 @@ function previousDate(day) {
   return new Date(Date.parse(day + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
 }
 
-export function setupTransit(map, loadJSON, updateLight) {
+export function setupTransit(map, loadJSON) {
   const clock = element('clock');
   const slider = element('time');
   const speed = element('speed');
@@ -72,28 +121,31 @@ export function setupTransit(map, loadJSON, updateLight) {
   let lastFrame = 0;
   let lastUpdate = 0;
   let refreshMs = 200;
-  let historic = false;
   let markers = new Map();
 
   map.addSource('metlink-routes', { type: 'geojson', data: empty() });
   map.addLayer({ id: 'metlink-routes', type: 'line', source: 'metlink-routes', layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': colors, 'line-opacity': .65, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 16, 3] } }, 'footprints');
   map.addSource('metlink-vehicles', { type: 'geojson', data: empty() });
-  map.addLayer({ id: 'vehicle-hit', type: 'circle', source: 'metlink-vehicles', paint: {
-    'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 7, 18, 9],
-    'circle-color': colors, 'circle-stroke-color': '#163b44', 'circle-stroke-width': 1.4, 'circle-opacity': .95,
+  for (const mode of Object.keys(modeNames)) {
+    const icon=vehicleIcon(mode);
+    if (!map.fallback) map.addImage('vehicle-'+mode,icon.pixels,{pixelRatio:3});
+    const key=document.querySelector('[data-mode="'+mode+'"]').closest('label').querySelector('.mode-icon');
+    key.style.backgroundImage='url('+icon.url+')';
+  }
+  map.addLayer({ id: 'vehicle-hit', type: 'symbol', source: 'metlink-vehicles', layout: {
+    'icon-image': ['concat','vehicle-',['get','mode']],
+    'icon-size': ['interpolate',['linear'],['zoom'],11,.52,15,.8,18,.98],
+    'icon-allow-overlap':true, 'icon-ignore-placement':true,
   } });
   map.addLayer({ id: 'vehicle-label', type: 'symbol', source: 'metlink-vehicles', minzoom: 13.4, layout: {
-    'text-field': ['get', 'code'], 'text-font': ['Open Sans Regular'], 'text-size': 11, 'text-offset': [0, 1.13], 'text-anchor': 'top',
+    'text-field': ['get', 'code'], 'text-font': ['Open Sans Regular'], 'text-size': 11, 'text-offset': [0, 1.45], 'text-anchor': 'top',
     'text-allow-overlap': false, 'text-ignore-placement': false,
   }, paint: { 'text-color': '#142b35', 'text-halo-color': '#f6faf5', 'text-halo-width': 1.6 } });
 
   const routesToggle = document.querySelector('[data-layer="routes"]');
   function syncVisibility() {
-    map.setLayoutProperty('metlink-routes', 'visibility', !historic && routesToggle.checked ? 'visible' : 'none');
-    map.setLayoutProperty('vehicle-hit', 'visibility', historic ? 'none' : 'visible');
-    map.setLayoutProperty('vehicle-label', 'visibility', historic ? 'none' : 'visible');
+    map.setLayoutProperty('metlink-routes', 'visibility', routesToggle.checked ? 'visible' : 'none');
   }
-  document.querySelector('[data-mode-swatch="bus"]').style.setProperty('--swatch', modeColours.bus);
 
   function updatePlay() {
     play.textContent = running ? 'Ⅱ' : '▶︎';
@@ -190,9 +242,8 @@ export function setupTransit(map, loadJSON, updateLight) {
     const hour = Math.floor(minute / 60);
     clock.textContent = String(hour).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
     slider.value = minute;
-    updateLight(minute);
     element('activity').style.setProperty('--elapsed',minute/14.4+'%');
-    if (!buckets || historic) return;
+    if (!buckets) return;
 
     const bounds=map.getBounds();
     const nextMarkers = new Map();
@@ -226,7 +277,7 @@ export function setupTransit(map, loadJSON, updateLight) {
   }
 
   function tick(stamp) {
-    if (historic || document.hidden) { lastFrame=stamp; requestAnimationFrame(tick); return; }
+    if (document.hidden) { lastFrame=stamp; requestAnimationFrame(tick); return; }
     if (lastFrame && running) seconds = (seconds + Math.min(250, stamp - lastFrame) / 1000 * Number(speed.value)) % 86400;
     lastFrame = stamp;
     if (running && stamp - lastUpdate >= refreshMs) {
@@ -264,7 +315,7 @@ export function setupTransit(map, loadJSON, updateLight) {
   routesToggle.addEventListener('change', syncVisibility);
 
   updatePlay();
-  map.on('moveend',()=>{ if (!followed && !historic) render(); });
+  map.on('moveend',()=>{ if (!followed) render(); });
   loadJSON('./data/transit.bin').then((value) => {
     data = value;
     const days = Object.keys(data.days);
@@ -285,11 +336,5 @@ export function setupTransit(map, loadJSON, updateLight) {
   return {
     follow, stopFollow, following: () => followed !== null,
     setRefreshMs(value) { refreshMs = value; },
-    setHistorical(active) {
-      historic = active;
-      if (active) stopFollow();
-      else render();
-      syncVisibility();
-    },
   };
 }

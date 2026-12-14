@@ -27,11 +27,6 @@
         <span class="search-symbol" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></span>
         <div id="results" class="results" hidden></div>
       </div>
-  <section class="conditions" aria-label="Wellington weather">
-    <span id="weather-icon" aria-hidden="true">☁</span>
-    <div><strong id="temperature">Wellington</strong><small id="wind">Weather loading</small></div>
-  </section>
-
     <div class="top-actions">
       <button id="tour" class="button accent" type="button"><span aria-hidden="true">▷</span> <span class="wide">Guided </span>tour</button>
       <button id="about" class="button top-quiet" type="button"><span class="wide">Data &amp; </span>sources</button>
@@ -48,9 +43,6 @@
       </div>
 
       <section class="tab-body" id="city">
-        <button id="texture-focus" class="button" type="button">
-          <small>WCC · 2022</small><strong>Explore the city model <span aria-hidden="true">↗</span></strong>
-        </button>
         <div class="selects"><div><label class="field-label" for="graphics-quality">Graphics quality</label>
         <select id="graphics-quality">
           <option value="low">Low</option><option value="balanced">Balanced</option><option value="high" selected>High</option>
@@ -58,6 +50,9 @@
         <select id="building-style">
           <option value="neutral">City model</option><option value="height">Height</option><option value="heritage">Heritage</option>
         </select></div></div>
+        <label class="field-label" for="heritage-area">Filter buildings by heritage area</label>
+        <select id="heritage-area" class="area-filter" disabled><option value="">All buildings</option></select>
+        <p class="note area-summary" role="status"></p>
         <div id="heritage-legend" hidden><p>Indicative roof matches · 14 Dec 2026</p></div>
         <p id="quality-note" class="note"></p>
         <p id="texture-note" class="note" role="status"></p>
@@ -65,33 +60,21 @@
         <div class="segmented" id="basemap" role="group" aria-label="Basemap">
           <button data-base="street" type="button" aria-pressed="false">Map</button>
           <button data-base="aerial" type="button" aria-pressed="true">Aerial</button>
-          <button data-base="history" type="button" aria-pressed="false">History</button>
-        </div>
-        <div id="history-controls" hidden>
-          <label class="field-label" for="history-year">Aerial survey</label>
-          <select id="history-year"></select>
-          <label class="field-label opacity-label" for="history-opacity">Historic aerial opacity <output id="history-opacity-value" for="history-opacity">100%</output></label>
-          <input type="range" id="history-opacity" min="0" max="100" step="1" value="100">
-          <p id="history-note" class="note" role="status"></p>
         </div>
         <h2>City layers</h2>
         <label class="layer-row"><span><i style="--swatch:#eee0b9"></i> 3D buildings</span><input type="checkbox" data-layer="buildings" checked></label>
         <label class="layer-row"><span><i style="--swatch:#94aa79"></i> Terrain</span><input type="checkbox" data-layer="terrain" checked></label>
-        <label class="layer-row"><span><i style="--swatch:#8ab581"></i> 3D trees</span><input type="checkbox" data-layer="trees"></label>
         <label class="layer-row"><span><i style="--swatch:#75c8ed"></i> Harbour waves</span><input type="checkbox" data-layer="waves" checked></label>
-        <label class="layer-row"><span><i style="--swatch:#ef9674"></i> Recent earthquakes</span><input type="checkbox" data-layer="earthquakes"></label>
-        <label class="layer-row"><span><i style="--swatch:#898fc7"></i> Day and night lighting</span><input type="checkbox" data-layer="lighting"></label>
         <div id="height-legend" class="height-legend" hidden><span>0 m</span><i></i><span>60 m+</span></div>
-        <p id="building-note" class="note"></p><p id="tree-note" class="note" role="status"></p>
-        <p id="water-note" class="note" role="status"></p><p id="city-note" class="note" role="status"></p>
+        <p id="building-note" class="note"></p>
+        <p id="water-note" class="note" role="status"></p>
       </section>
 
       <section class="tab-body" id="planning" hidden>
         <button type="button" class="button" id="plan-view">View plan from above</button>
         <p class="note">Switch to a street map with buildings hidden. Select a point to compare controls and estimated building heights.</p>
-        <h2>Development potential</h2>
         <div class="capacity">
-          <label class="layer-row"><span><i style="--swatch:#1786fc"></i> CityEngine models</span><input id="capacity-show" type="checkbox"></label>
+          <label class="layer-row"><span>Development capacity models</span><input id="capacity-show" type="checkbox"></label>
           <p id="capacity-name">Comprehensive redevelopment</p>
           <select aria-label="Capacity scenario" id="capacity-scenario" hidden></select>
           <p class="note" id="capacity-note" role="status">Explore possible building forms across Wellington. This scenario does not predict future construction.</p>
@@ -100,6 +83,7 @@
               <label class="field-label opacity-label" for="capacity-opacity">Model opacity <output id="capacity-opacity-value" for="capacity-opacity">55%</output></label>
               <input id="capacity-opacity" type="range" min="0" max="100" step="5" value="55">
             </div>
+            <p class="note" id="capacity-zones" hidden>Colours follow the zone at each model’s centre. Blue indicates no zone match.</p>
             <div id="capacity-key"><div></div><span></span></div>
             <button class="button" id="capacity-zoom">Citywide view</button>
             <button class="button" id="capacity-example">Explore a block</button>
@@ -113,21 +97,24 @@
         <label class="layer-row"><span><i style="--swatch:#e879b2"></i> Listed extents · 8 sites</span><input type="checkbox" data-layer="heritage"></label>
         <label class="layer-row"><span><i style="--swatch:#9763d0"></i> Heritage areas · SCHED3</span><input type="checkbox" data-layer="heritage-areas"></label>
         <label class="layer-row"><span><i style="--swatch:#b11c55"></i> Heritage schedule points</span><input type="checkbox" data-layer="heritage-sites"></label>
+        <label class="field-label" for="heritage-area-plan">Filter buildings by heritage area</label>
+        <select id="heritage-area-plan" class="area-filter" disabled><option value="">All buildings</option></select>
+        <p class="note area-summary" role="status"></p>
         <button class="button" id="heritage-view">Colour buildings by heritage</button>
         <p class="note" id="heritage-warning">Select a point or search a listed building by name or address. See City for the colour key.</p>
         <h2>Natural hazards</h2>
         <label class="layer-row"><span><i style="--swatch:#50bfeb"></i> Flood inundation · low</span><input type="checkbox" data-layer="flood"></label>
         <label class="layer-row"><span><i style="--swatch:#f28a76"></i> Tsunami · medium hazard</span><input type="checkbox" data-layer="tsunami"></label>
-        <p class="note">These snapshots cover part of the city. Check the <a href="https://eplan.wellington.govt.nz/" target="_blank" rel="noopener">District Plan</a> for applicable rules.</p>
+        <p class="note">Zones cover the city. Other layers have partial coverage. Check the <a href="https://eplan.wellington.govt.nz/" target="_blank" rel="noopener">District Plan</a> for applicable rules.</p>
         <p id="planning-note" class="note" role="status"></p>
       </section>
 
       <section class="tab-body" id="transport" hidden>
         <h2>Vehicles on the map</h2>
-        <label class="layer-row"><span><i data-mode-swatch="bus"></i> Buses</span><input type="checkbox" data-mode="bus" checked></label>
-        <label class="layer-row"><span><i style="--swatch:#ffbc6a"></i> Trains</span><input type="checkbox" data-mode="train" checked></label>
-        <label class="layer-row"><span><i style="--swatch:#69c8f2"></i> Harbour ferries</span><input type="checkbox" data-mode="ferry" checked></label>
-        <label class="layer-row"><span><i style="--swatch:#ed92ba"></i> Cable car</span><input type="checkbox" data-mode="cable" checked></label>
+        <label class="layer-row"><span><i class="mode-icon" aria-hidden="true"></i> Buses</span><input type="checkbox" data-mode="bus" checked></label>
+        <label class="layer-row"><span><i class="mode-icon" aria-hidden="true"></i> Trains</span><input type="checkbox" data-mode="train" checked></label>
+        <label class="layer-row"><span><i class="mode-icon" aria-hidden="true"></i> Harbour ferries</span><input type="checkbox" data-mode="ferry" checked></label>
+        <label class="layer-row"><span><i class="mode-icon" aria-hidden="true"></i> Cable car</span><input type="checkbox" data-mode="cable" checked></label>
         <label class="layer-row"><span>Route lines</span><input type="checkbox" data-layer="routes"></label>
         <label class="field-label" for="service-date">Service date</label>
         <select id="service-date" aria-label="Metlink timetable service date"></select>
@@ -173,14 +160,12 @@
     <div class="dialog-head"><h2 id="source-title">Data &amp; sources</h2><form method="dialog"><button class="icon" aria-label="Close sources">×</button></form></div>
     <dl>
       <dt>Buildings</dt><dd><a href="https://gis.wcc.govt.nz/arcgis/rest/services/PropertyAndBoundaries/BuildingFootprints/MapServer/0" target="_blank" rel="noopener">Wellington City Council Building Footprints</a>. Heights are approximate. The city building snapshot uses <a href="https://data.linz.govt.nz/layer/101290-nz-building-outlines/" target="_blank" rel="noopener">LINZ roof outlines</a> and 2025 Wellington City LiDAR supplied by Wellington City Council and distributed by LINZ. Outlines without measured heights use an illustrative height of 4.5 m. The High preset loads web tiles adapted from the <a href="https://www.arcgis.com/home/item.html?id=532e252682f643f6add26201312c4b30" target="_blank" rel="noopener">2022 WCC/AAM textured models</a> in Wellington Central and Te Aro. The models reflect the survey date. In browsers without WebGL2 the map shows a fixed-angle rendering. Select at ground level for separate footprint estimates. Heights and plan boundaries are indicative. Copyright Wellington City Council and AAM Ltd, licensed CC BY 4.0.</dd>
-      <dt>Heritage · 14 December 2026</dt><dd>Wellington City Council <a href="https://gis.wcc.govt.nz/arcgis/rest/services/2024DistrictPlan/2024DistrictPlan/MapServer/67" target="_blank" rel="noopener">SCHED1 points</a> and extents, <a href="https://gis.wcc.govt.nz/arcgis/rest/services/2024DistrictPlan/2024DistrictPlan/MapServer/74" target="_blank" rel="noopener">SCHED3 points</a> and boundaries. Points must fall inside a single LINZ roof. Polygons must cover over half the roof. Individual listings take priority. A single roof may include multiple premises. Missing matches do not establish an absence of protection. Check the ePlan, including structures, exclusions and partial protection. Historical years come from the <a href="https://gis.wcc.govt.nz/arcgis/rest/services/DistrictPlan/DistrictPlan/MapServer/28" target="_blank" rel="noopener">legacy WCC heritage layer</a>. <a href="https://wellingtoncityheritage.org.nz/" target="_blank" rel="noopener">Wellington City Heritage</a> provides historical reports, which can predate plan changes.</dd>
-      <dt>Development potential</dt><dd>CityEngine comprehensive redevelopment scenario. The supplied export contains 56,771 sites. The map shows 54,883 with modelled buildings and excludes 1,888 with terrain only. Each 250 m cell counts sites by the centre of their model bounds. Site counts and illustrative forms do not establish dwelling yield, feasibility, consent or future construction. Site bases are aligned to the displayed terrain. On slopes, this can leave parts of a model above or below ground. Selection uses approximate outlines.</dd>
-      <dt>Planning</dt><dd><a href="https://gis.wcc.govt.nz/arcgis/rest/services/2024DistrictPlan/2024DistrictPlan/MapServer" target="_blank" rel="noopener">WCC District Plan map service</a>. The map uses simplified snapshots of published WCC layers, including decision-version zoning, height and heritage layers. Consult the ePlan for all extents, applicable rules and legal status.</dd>
+      <dt>Heritage · 14 December 2026</dt><dd>Wellington City Council <a href="https://gis.wcc.govt.nz/arcgis/rest/services/2024DistrictPlan/2024DistrictPlan/MapServer/67" target="_blank" rel="noopener">SCHED1 points</a> and extents, <a href="https://gis.wcc.govt.nz/arcgis/rest/services/2024DistrictPlan/2024DistrictPlan/MapServer/74" target="_blank" rel="noopener">SCHED3 points</a> and boundaries. Points must fall inside a single LINZ roof. Polygons must cover over half the roof. The filter also includes roofs matched by a SCHED3 point. South coast baches use LINZ outlines with illustrative 4.5 m heights. Individual listings take priority. A single roof may include multiple premises. Missing matches do not establish an absence of protection. Check the ePlan, including structures, exclusions and partial protection. Historical years come from the <a href="https://gis.wcc.govt.nz/arcgis/rest/services/DistrictPlan/DistrictPlan/MapServer/28" target="_blank" rel="noopener">legacy WCC heritage layer</a>. <a href="https://wellingtoncityheritage.org.nz/" target="_blank" rel="noopener">Wellington City Heritage</a> provides historical reports, which can predate plan changes.</dd>
+      <dt>Development capacity models</dt><dd>CityEngine comprehensive redevelopment scenario. The supplied export contains 56,771 sites. The map shows 54,883 with modelled buildings and excludes 1,888 with terrain only. Each 250 m cell counts sites by the centre of their model bounds. Site counts and illustrative forms do not establish dwelling yield, feasibility, consent or future construction. Site bases are aligned to the displayed terrain. On slopes, this can leave parts of a model above or below ground. Selection uses approximate outlines.</dd>
+      <dt>Planning</dt><dd><a href="https://gis.wcc.govt.nz/arcgis/rest/services/2024DistrictPlan/2024DistrictPlan/MapServer" target="_blank" rel="noopener">WCC District Plan map service</a>. The map uses simplified snapshots of published WCC layers, including <a href="https://services1.arcgis.com/CPYspmTk3abe6d7i/arcgis/rest/services/Zones_Minister_Decision/FeatureServer/2" target="_blank" rel="noopener">citywide decision-version zoning</a>, height and heritage layers. Consult the ePlan for all extents, applicable rules and legal status.</dd>
       <dt>Transport</dt><dd><a href="https://www.metlink.org.nz/legal/general-transit-feed-specification" target="_blank" rel="noopener">Metlink scheduled GTFS</a> for selected city routes. Markers interpolate between scheduled stops. Live positions, disruptions and actual departure times are outside this version.</dd>
-      <dt>Terrain and maps</dt><dd>Mapzen terrain tiles, Esri World Topographic Map and Esri World Imagery. High quality uses the WCC/LINZ 2025 ground model across the central city. Tree positions are indicative placements inside WCC canopy polygons, sized using 2025 LINZ LiDAR. The harbour animation uses the <a href="https://data.linz.govt.nz/layer/51153-nz-coastlines-and-islands-polygons-topo-150k/" target="_blank" rel="noopener">LINZ Topo50 shoreline</a>. Harbour waves are illustrative.</dd>
-      <dt>Weather and earthquakes</dt><dd><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> modelled local weather and <a href="https://www.geonet.org.nz/" target="_blank" rel="noopener">GeoNet</a> recent earthquake observations.</dd>
+      <dt>Terrain and maps</dt><dd>Mapzen terrain tiles, Esri World Topographic Map and Esri World Imagery. High quality uses the WCC/LINZ 2025 ground model across the central city. The harbour animation uses the <a href="https://data.linz.govt.nz/layer/51153-nz-coastlines-and-islands-polygons-topo-150k/" target="_blank" rel="noopener">LINZ Topo50 shoreline</a>. Harbour waves are illustrative.</dd>
       <dt>Traffic counts</dt><dd><a href="https://wellingtontransportanalytics.co.nz/traffic-count-dashboard/" target="_blank" rel="noopener">Wellington Transport Analytics Unit, WCC 2026 workbook</a>. Each marker uses the latest available survey in the workbook for its site and averages complete surveyed days across recorded directions.</dd>
-      <dt>Historical aerials</dt><dd>The History basemap uses LINZ surveys SN5497 (1979–80), SN11776 (1991) and SNC25047 (2000), accessed via the <a href="https://registry.opendata.aws/nz-imagery/" target="_blank" rel="noopener">New Zealand Imagery archive</a> and licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Copyright is held by Aerial Surveys and the Ministry for Primary Industries for 1991, and by Toitū Te Whenua Land Information New Zealand and the Ministry for Primary Industries for 1979–80 and 2000. Additional archive references are the <a href="https://lris.scinfo.org.nz/layer/125123-wellington-1941-historic-aerial-photography/" target="_blank" rel="noopener">1941 Wellington mosaic</a> and <a href="https://lris.scinfo.org.nz/layer/125124-wellington-1980-historic-aerial-photography/" target="_blank" rel="noopener">1980 Wellington mosaic</a>.</dd>
     </dl>
   </dialog>
 </body>
